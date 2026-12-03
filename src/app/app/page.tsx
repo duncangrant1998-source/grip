@@ -4,6 +4,7 @@ import { can, ROLE_LABELS } from "@/lib/permissions";
 import { visibleOrders } from "@/lib/queries";
 import { countToday } from "@/lib/schedule-queries";
 import { pendingTimeOffCount } from "@/lib/admin-queries";
+import { listCounterSales } from "@/lib/parts-queries";
 
 export const dynamic = "force-dynamic";
 
@@ -21,12 +22,20 @@ export default async function Dashboard({
   const todayAppts = can(session.role, "appointments.view", session.extraRoles) ? await countToday(session) : 0;
   // Time off is addressed to a person, so anyone can have a request waiting on them.
   const timeOffWaiting = await pendingTimeOffCount(session, can(session.role, "staff.manage", session.extraRoles));
+  // Separate from work orders on purpose: a counter sale is a walk-in retail
+  // sale with no vehicle in the shop, not parts work on a service job.
+  const openCounterSales = can(session.role, "counterSales.create", session.extraRoles)
+    ? (await listCounterSales(session, "open")).length
+    : 0;
 
   const stats = await inShop(session, async (tx) => {
-    // Technicians count only their own jobs and appointments.
+    // Technicians count only their own jobs and appointments. Matches the
+    // "open" scope on /app/orders exactly — approved, in the bay, or
+    // finished and waiting to be invoiced. Quotes are tracked separately,
+    // on their own tab, so they don't inflate this count.
     const [openOrders] = await tx<{ n: string }[]>`
       SELECT count(*) AS n FROM grip.work_orders w
-      WHERE w.status IN ('quote', 'approved', 'in_progress') ${visibleOrders(tx, session)}`;
+      WHERE w.status IN ('approved', 'in_progress', 'completed') ${visibleOrders(tx, session)}`;
     const [lowStock] = await tx<{ n: string }[]>`
       SELECT count(*) AS n FROM grip.parts p
       JOIN grip.part_stock s ON s.part_id = p.id
@@ -57,6 +66,9 @@ export default async function Dashboard({
     },
     can(session.role, "purchaseOrders.manage", session.extraRoles) && {
       label: "Purchase orders awaiting delivery", value: stats.openPOs, href: "/app/parts/orders",
+    },
+    can(session.role, "counterSales.create", session.extraRoles) && {
+      label: "Open counter sales", value: openCounterSales, href: "/app/parts/sales?scope=open",
     },
     can(session.role, "staff.manage", session.extraRoles) && {
       label: "Active staff", value: stats.staff, href: "/app/admin",

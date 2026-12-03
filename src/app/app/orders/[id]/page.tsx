@@ -91,6 +91,12 @@ export default async function WorkOrderPage({
     value: t.id,
     label: `${t.name} (rate ${t.labour_rate_adjustment_bps >= 0 ? "+" : ""}${(t.labour_rate_adjustment_bps / 100).toFixed(0)}%)`,
   }));
+  // What a new line prices at if nobody touches the dropdown: the customer's
+  // own standing tier, or else the shop's default CP tier — never a bare,
+  // unmarked-up catalog price, which is what the database itself now falls
+  // back to as well.
+  const shopDefaultTierId = pricingTiers.find((t) => t.is_default)?.id ?? null;
+  const defaultTierId = order.customer_pricing_tier_id ?? shopDefaultTierId;
   const shopRate = Number(shop.default_labour_rate).toFixed(2);
   const provenance = (l: (typeof labour)[number]) =>
     l.edited_by_id && l.edited_by_id !== l.added_by_id
@@ -242,7 +248,7 @@ export default async function WorkOrderPage({
             techs={techs}
             shopRate={shopRate}
             tierOptions={labourTierOptions}
-            defaultTierId={order.customer_pricing_tier_id}
+            defaultTierId={defaultTierId}
           />
         )}
       </section>
@@ -397,7 +403,7 @@ export default async function WorkOrderPage({
                     {tierOptions.length > 0 && (
                       <select
                         name="pricing_tier_id" aria-label="CP pricing tier"
-                        defaultValue={order.customer_pricing_tier_id ?? ""}
+                        defaultValue={defaultTierId ?? ""}
                         className={`${input} px-2 py-1 text-xs`}
                       >
                         <option value="">Catalog price</option>

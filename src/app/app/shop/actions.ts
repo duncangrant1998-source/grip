@@ -291,3 +291,13 @@ export async function updatePricingTier(_prev: ActionState, form: FormData): Pro
     revalidatePath("/app/shop/pricing");
   });
 }
+
+export async function deletePricingTier(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({ id: uuid }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+
+  return runAction("settings.manage", async (session) => {
+    await inShop(session, (tx) => tx`SELECT grip.delete_pricing_tier(${parsed.data.id})`);
+    revalidatePath("/app/shop/pricing");
+  });
+}

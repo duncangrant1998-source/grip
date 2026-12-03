@@ -3,7 +3,7 @@ import { getSettings, getTaxSetup } from "@/lib/admin-queries";
 import { listPricingTiers } from "@/lib/queries";
 import { ActionForm } from "@/components/ActionForm";
 import { btn, btnGhost, card, input, label } from "@/components/ui";
-import { createPricingTier, saveLabour, saveTax, updatePricingTier } from "../actions";
+import { createPricingTier, deletePricingTier, saveLabour, saveTax, updatePricingTier } from "../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -60,9 +60,10 @@ export default async function PricingPage() {
 
         <div className="space-y-3">
           {tiers.map((t) => (
+          <div key={t.id} className="rounded-lg border border-slate-200 p-3">
             <ActionForm
-              key={t.id} action={updatePricingTier} keepAfterSuccess
-              className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-12 sm:items-end"
+              action={updatePricingTier} keepAfterSuccess
+              className="grid grid-cols-2 gap-3 sm:grid-cols-12 sm:items-end"
             >
               <input type="hidden" name="id" value={t.id} />
               <div className="col-span-2 sm:col-span-4">
@@ -99,8 +100,20 @@ export default async function PricingPage() {
                 <input type="checkbox" name="is_active" value="on" defaultChecked={t.is_active} />
                 Active
               </label>
-              <button className={`${btnGhost} sm:col-span-12`}>Save</button>
+              <div className="flex items-center justify-between gap-2 sm:col-span-12">
+                <button className={btnGhost}>Save</button>
+              </div>
             </ActionForm>
+            <ActionForm action={deletePricingTier} className="mt-2 flex justify-end">
+              <input type="hidden" name="id" value={t.id} />
+              <button
+                className="text-xs font-medium text-red-700 hover:underline"
+                onClick={(e) => { if (!confirm(`Delete the "${t.name}" pricing tier? Any line using it keeps its price but loses the tier.`)) e.preventDefault(); }}
+              >
+                Delete tier
+              </button>
+            </ActionForm>
+          </div>
           ))}
         </div>
 
