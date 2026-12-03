@@ -3,7 +3,7 @@ import { ClickRow } from "@/components/ClickRow";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth";
 import { can } from "@/lib/permissions";
-import { listCustomers, listTaxRates } from "@/lib/queries";
+import { listCustomers, listPricingTiers, listTaxRates } from "@/lib/queries";
 import { ActionForm } from "@/components/ActionForm";
 import { btn, btnGhost, card, input } from "@/components/ui";
 import { createCustomer } from "./actions";
@@ -26,9 +26,10 @@ export default async function CustomersPage({
   // and have the add form already open.
   const returnToOrder = next === "order";
   const panel = panelParam ?? (returnToOrder ? "add" : undefined);
-  const [customers, taxRates] = await Promise.all([
+  const [customers, taxRates, pricingTiers] = await Promise.all([
     listCustomers(session, q.trim()),
     listTaxRates(session),
+    listPricingTiers(session, { activeOnly: true }),
   ]);
   const canEdit = can(session.role, "customers.edit", session.extraRoles);
 
@@ -76,7 +77,7 @@ export default async function CustomersPage({
           <h2 className="mb-4 font-semibold">Add a customer</h2>
           <ActionForm action={createCustomer} className="space-y-4" keepAfterSuccess>
             {returnToOrder && <input type="hidden" name="next" value="order" />}
-            <CustomerFields taxRates={taxRates} />
+            <CustomerFields taxRates={taxRates} pricingTiers={pricingTiers} />
             <div className="rounded-lg border border-slate-200 p-4">
               <div className="mb-1 font-semibold">Their vehicle</div>
               <p className="mb-3 text-xs text-steel">

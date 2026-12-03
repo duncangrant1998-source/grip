@@ -9,15 +9,17 @@ type Defaults = {
   address_line1?: string | null; city?: string | null; region?: string | null;
   postal_code?: string | null; notes?: string | null; tax_rate_id?: string | null;
   exempt_reason?: string | null; exempt_reference?: string | null;
-  exempt_expires_on?: string | null;
+  exempt_expires_on?: string | null; pricing_tier_id?: string | null;
 };
 
 export function CustomerFields({
   defaults = {},
   taxRates,
+  pricingTiers = [],
 }: {
   defaults?: Defaults;
   taxRates: { id: string; name: string }[];
+  pricingTiers?: { id: string; name: string }[];
 }) {
   const [reason, setReason] = useState(defaults.exempt_reason ?? "");
   const refRequired = reason !== "" && exemptNeedsReference(reason);
@@ -64,6 +66,22 @@ export function CustomerFields({
         </select>
         <p className="mt-1 text-xs text-steel">For fleet or tax-exempt accounts. Overrides the shop default on new work orders.</p>
       </div>
+
+      {pricingTiers.length > 0 && (
+        <div className="sm:col-span-2">
+          <label className={label} htmlFor="pricing_tier_id">CP pricing tier</label>
+          <select id="pricing_tier_id" name="pricing_tier_id" defaultValue={defaults.pricing_tier_id ?? ""} className={`${input} w-full`}>
+            <option value="">Standard walk-in rate</option>
+            {pricingTiers.map((t) => (
+              <option key={t.id} value={t.id}>{t.name}</option>
+            ))}
+          </select>
+          <p className="mt-1 text-xs text-steel">
+            Suggested when adding parts or labour to this customer&apos;s work orders. The advisor can still
+            change it per line.
+          </p>
+        </div>
+      )}
 
       {/* An exemption the shop can stand behind if the CRA asks about it. */}
       <fieldset className="rounded-md border border-slate-200 p-3 sm:col-span-2">

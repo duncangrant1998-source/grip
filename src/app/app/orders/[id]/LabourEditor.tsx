@@ -2,8 +2,9 @@
 
 import { startTransition, useEffect, useRef, useState } from "react";
 import { ActionForm } from "@/components/ActionForm";
+import { LineToggle } from "@/components/LineToggle";
 import { btn, btnDanger, input, label } from "@/components/ui";
-import { addLabour, addShortcutParts, removeLabour, updateLabour } from "../actions";
+import { addLabour, addShortcutParts, removeLabour, setLabourLineWarranty, updateLabour } from "../actions";
 
 /**
  * Labour you can simply type into.
@@ -19,6 +20,7 @@ type Mode = "flat_rate" | "straight_time";
 export type LabourLineData = {
   id: string; description: string; billed_hours: string; actual_hours: string;
   rate: string; billing_mode: Mode; tech_id: string | null; is_taxable: boolean;
+  is_warranty: boolean;
 };
 
 type Fields = {
@@ -168,6 +170,11 @@ export function LabourRow({
           disabled={locked} maxLength={300} aria-label="Work description"
           className={`${input} w-full font-medium`}
         />
+        {line.is_warranty && (
+          <span className="mt-1 inline-block rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700">
+            Warranty — no charge
+          </span>
+        )}
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-steel">
           <select
             value={f.mode} onChange={(e) => onMode(e.target.value as Mode)}
@@ -183,6 +190,16 @@ export function LabourRow({
               disabled={locked || isTech}
             /> Taxable
           </label>
+          {!isTech && (
+            <LineToggle
+              action={setLabourLineWarranty}
+              fields={{ work_order_id: orderId, line_id: line.id }}
+              fieldName="warranty"
+              checked={line.is_warranty}
+              disabled={locked}
+              label="Warranty — no charge"
+            />
+          )}
           {!isTech && (
             <select
               value={f.tech} onChange={(e) => onTech(e.target.value)}
@@ -219,6 +236,7 @@ export function LabourRow({
           disabled={locked || isTech} aria-label="Amount"
           title="Edit this and the rate is worked out from the hours"
           className={`${cell} font-medium`} />
+        {line.is_warranty && <div className="mt-0.5 text-right text-[11px] text-emerald-700">customer charged $0</div>}
       </td>
       <td className="px-5 py-3 text-xs text-steel">
         <div>{provenance.label} {provenance.name ?? "—"}</div>
@@ -241,17 +259,19 @@ type Found = {
 };
 
 export function AddLabourForm({
-  orderId, defaultMode, isTech, techs, shopRate,
+  orderId, defaultMode, isTech, techs, shopRate, tierOptions, defaultTierId,
 }: {
   orderId: string;
   defaultMode: Mode;
   isTech: boolean;
   techs: { id: string; full_name: string }[];
   shopRate: string;
+  tierOptions?: { value: string; label: string }[];
+  defaultTierId?: string | null;
 }) {
   const blank = {
     abv: "", description: "", hours: "", actual: "", rate: "", mode: defaultMode as Mode,
-    tech: "", taxable: true,
+    tech: "", taxable: true, tier: defaultTierId ?? "",
   };
   const [f, setF] = useState(blank);
   const [hint, setHint] = useState<{ text: string; bad?: boolean } | null>(null);
@@ -307,6 +327,7 @@ export function AddLabourForm({
     fd.set("mode", f.mode);
     if (f.tech) fd.set("tech_id", f.tech);
     if (f.taxable) fd.set("taxable", "on");
+    if (f.tier) fd.set("pricing_tier_id", f.tier);
 
     setError(null);
     setPending(true);
@@ -391,6 +412,16 @@ export function AddLabourForm({
               {techs.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}
             </select>
           </div>
+          {tierOptions && tierOptions.length > 0 && (
+            <div className="sm:col-span-3">
+              <label className={label} htmlFor="l-tier">CP pricing tier</label>
+              <select id="l-tier" value={f.tier} onChange={(e) => patch({ tier: e.target.value })}
+                className={`${input} w-full`}>
+                <option value="">Shop rate</option>
+                {tierOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </div>
+          )}
         </>
       )}
       <div className="flex items-end gap-3 sm:col-span-12">

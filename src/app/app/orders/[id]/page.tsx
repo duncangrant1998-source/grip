@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth";
 import { can, canTransition, type WorkOrderStatus } from "@/lib/permissions";
-import { getOrder, listTaxRates, listTechnicians, searchParts } from "@/lib/queries";
+import { getOrder, listPricingTiers, listTaxRates, listTechnicians, searchParts } from "@/lib/queries";
 import { getSettings, orderJobTime } from "@/lib/admin-queries";
 import { resolvePartSearch } from "@/lib/parts-queries";
 import {
@@ -12,18 +12,23 @@ import {
 import { ActionForm } from "@/components/ActionForm";
 import { formatDuration } from "@/lib/dates";
 import { TaxToggle } from "@/components/TaxToggle";
+import { LineToggle } from "@/components/LineToggle";
+import { LineSelect } from "@/components/LineSelect";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { ExemptionFields } from "@/components/ExemptionFields";
 import { StatusBadge } from "@/components/StatusBadge";
 import { btn, btnDanger, btnGhost, card, input, label } from "@/components/ui";
 import {
-  addPart, removePart, setExemption, setLabourMode, setPartLineTaxable, setTax, transition,
+  addPart, removePart, setExemption, setLabourMode, setPartLineManufacturerWarranty,
+  setPartLinePricingTier, setPartLineTaxable, setPartLineWarranty, setTax, transition,
 } from "../actions";
 import { describeAudit } from "./audit";
 import { DetailsEditor, NotesBox } from "./AutoSave";
 import { CustomerPanel } from "./CustomerPanel";
 import { ClientMessagingPanel } from "./ClientMessagingPanel";
 import { AddLabourForm, LabourRow } from "./LabourEditor";
+import { CheckinPhotos } from "./CheckinPhotos";
+import { PartWarrantyForm } from "./PartWarrantyForm";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +56,7 @@ export default async function WorkOrderPage({
 
   const data = await getOrder(session, id);
   if (!data) notFound();
-  const { order, labour, parts, taxes, audit } = data;
+  const { order, labour, parts, taxes, photos, audit } = data;
 
   const editable = isEditable(order.status);
   // Parts stop being editable once the job is completed (completing uses them up);
@@ -64,6 +69,7 @@ export default async function WorkOrderPage({
   const mayPart = editable && can(session.role, "workorders.addPart", session.extraRoles);
   const mayOptions = can(session.role, "workorders.invoice", session.extraRoles) &&
     !["invoiced", "paid", "cancelled"].includes(order.status);
+  const mayCheckin = can(session.role, "workorders.checkin", session.extraRoles);
   const showCost = can(session.role, "parts.viewCost", session.extraRoles);
   const isTech = session.role === "technician";
   const flat = order.labour_billing_mode === "flat_rate";
@@ -71,12 +77,20 @@ export default async function WorkOrderPage({
 
   // A VIN typed into the part search finds parts for that vehicle.
   const partSearch = await resolvePartSearch(partq.trim());
-  const [taxRates, techs, hits, shop] = await Promise.all([
+  const [taxRates, techs, hits, shop, pricingTiers] = await Promise.all([
     mayOptions ? listTaxRates(session) : Promise.resolve([]),
-    mayLabour && !isTech ? listTechnicians(session) : Promise.resolve([]),
+    (mayLabour || mayPart) && !isTech ? listTechnicians(session) : Promise.resolve([]),
     mayPart && partq.trim() ? searchParts(session, partq.trim(), partSearch.vehicle) : Promise.resolve([]),
     getSettings(session),
+    (mayPart || mayLabour) ? listPricingTiers(session, { activeOnly: true }) : Promise.resolve([]),
   ]);
+  const tierOptions = pricingTiers.map((t) => ({
+    value: t.id, label: `${t.name} (cost +${(t.parts_markup_bps / 100).toFixed(0)}%)`,
+  }));
+  const labourTierOptions = pricingTiers.map((t) => ({
+    value: t.id,
+    label: `${t.name} (rate ${t.labour_rate_adjustment_bps >= 0 ? "+" : ""}${(t.labour_rate_adjustment_bps / 100).toFixed(0)}%)`,
+  }));
   const shopRate = Number(shop.default_labour_rate).toFixed(2);
   const provenance = (l: (typeof labour)[number]) =>
     l.edited_by_id && l.edited_by_id !== l.added_by_id
@@ -166,6 +180,10 @@ export default async function WorkOrderPage({
         />
       )}
 
+      {(mayCheckin || photos.length > 0) && (
+        <CheckinPhotos orderId={order.id} photos={photos} editable={mayCheckin} />
+      )}
+
       <DetailsEditor
         orderId={order.id} concern={order.concern} mileage={order.mileage_in} editable={mayDetails}
       />
@@ -202,7 +220,7 @@ export default async function WorkOrderPage({
                   id: l.id, description: l.description, billed_hours: l.billed_hours,
                   actual_hours: l.actual_hours, rate: l.rate,
                   billing_mode: l.billing_mode as "flat_rate" | "straight_time",
-                  tech_id: l.tech_id, is_taxable: l.is_taxable,
+                  tech_id: l.tech_id, is_taxable: l.is_taxable, is_warranty: l.is_warranty,
                 }}
                 provenance={provenance(l)}
                 editable={mayLabour}
@@ -223,6 +241,8 @@ export default async function WorkOrderPage({
             isTech={isTech}
             techs={techs}
             shopRate={shopRate}
+            tierOptions={labourTierOptions}
+            defaultTierId={order.customer_pricing_tier_id}
           />
         )}
       </section>
@@ -254,9 +274,16 @@ export default async function WorkOrderPage({
             {parts.map((p) => (
               <tr key={p.id} className="align-top">
                 <td className="px-5 py-3">
-                  <div className="font-medium">{p.description}</div>
+                  <div className="font-medium">
+                    {p.description}
+                    {p.is_warranty && (
+                      <span className="ml-2 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700">
+                        Warranty — no charge
+                      </span>
+                    )}
+                  </div>
                   <div className="font-mono text-xs text-steel">{p.sku}</div>
-                  <div className="mt-1">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                     <TaxToggle
                       action={setPartLineTaxable}
                       fields={{ work_order_id: order.id, line_id: p.id }}
@@ -264,7 +291,32 @@ export default async function WorkOrderPage({
                       disabled={!mayPart}
                       label="Taxable"
                     />
+                    {p.manufacturer_warranty_text && (
+                      <LineToggle
+                        action={setPartLineManufacturerWarranty}
+                        fields={{ work_order_id: order.id, line_id: p.id }}
+                        fieldName="show"
+                        checked={p.show_manufacturer_warranty}
+                        disabled={!mayPart}
+                        label="Show manufacturer warranty on invoice"
+                      />
+                    )}
+                    {mayPart && tierOptions.length > 0 && p.qty_consumed === 0 && (
+                      <LineSelect
+                        action={setPartLinePricingTier}
+                        fields={{ work_order_id: order.id, line_id: p.id }}
+                        fieldName="pricing_tier_id"
+                        value={p.pricing_tier_id ?? ""}
+                        options={tierOptions}
+                        label="CP pricing tier"
+                      />
+                    )}
                   </div>
+                  {mayPart && (
+                    <PartWarrantyForm
+                      orderId={order.id} lineId={p.id} isWarranty={p.is_warranty} techs={techs}
+                    />
+                  )}
                 </td>
                 <td className="px-3 py-3 text-right tabular-nums">
                   {p.qty}
@@ -276,7 +328,9 @@ export default async function WorkOrderPage({
                 </td>
                 <td className="px-3 py-3 text-right tabular-nums text-steel">{money(p.unit_price)}</td>
                 {showCost && <td className="px-3 py-3 text-right tabular-nums text-steel">{money(p.unit_cost)}</td>}
-                <td className="px-3 py-3 text-right font-medium tabular-nums">{money(p.qty * Number(p.unit_price))}</td>
+                <td className="px-3 py-3 text-right font-medium tabular-nums">
+                  {p.is_warranty ? money(0) : money(p.qty * Number(p.unit_price))}
+                </td>
                 <td className="px-5 py-3 text-xs text-steel">
                   {p.edited_by_id && p.edited_by_id !== p.added_by_id
                     ? <>Edited by {p.edited_by}<div>{dateTime(p.edited_at ?? p.created_at)}</div></>
@@ -340,6 +394,16 @@ export default async function WorkOrderPage({
                       {h.available} available
                     </span>
                     <input name="qty" defaultValue={1} inputMode="numeric" aria-label="Quantity" className={`${input} w-16`} />
+                    {tierOptions.length > 0 && (
+                      <select
+                        name="pricing_tier_id" aria-label="CP pricing tier"
+                        defaultValue={order.customer_pricing_tier_id ?? ""}
+                        className={`${input} px-2 py-1 text-xs`}
+                      >
+                        <option value="">Catalog price</option>
+                        {tierOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                      </select>
+                    )}
                     <label className="flex items-center gap-1 text-xs text-steel">
                       <input type="checkbox" name="allow_backorder" /> backorder
                     </label>

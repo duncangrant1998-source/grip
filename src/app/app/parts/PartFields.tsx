@@ -5,6 +5,8 @@ type Defaults = {
   sku?: string; description?: string; category?: string | null; subcategory?: string | null;
   bin_location?: string | null; unit_cost?: string; unit_price?: string; reorder_point?: number;
   reorder_qty?: number; supplier_id?: string | null; is_stocked?: boolean; fitment?: string | null;
+  internal_warranty_text?: string | null; manufacturer_warranty_text?: string | null;
+  manufacturer_warranty_apply_default?: boolean;
 };
 
 export function PartFields({
@@ -83,6 +85,39 @@ export function PartFields({
         <input type="checkbox" name="is_stocked" defaultChecked={defaults.is_stocked ?? true} />
         Stocked item (tracked and reordered)
       </label>
+
+      <div className="sm:col-span-6 border-t border-slate-200 pt-3">
+        <h3 className="text-sm font-semibold">Warranty</h3>
+        <p className="text-xs text-steel">
+          For the shop&apos;s own records — not shown to the customer unless you choose to on an invoice line.
+        </p>
+      </div>
+      <div className="sm:col-span-3">
+        <label className={label} htmlFor="internal_warranty_text">Internal warranty (what we provide)</label>
+        <textarea
+          id="internal_warranty_text" name="internal_warranty_text" rows={3} maxLength={1000}
+          defaultValue={defaults.internal_warranty_text ?? ""}
+          placeholder="e.g. 12 months / 20,000 km on labour for this part, shop's own coverage"
+          className={`${input} w-full`}
+        />
+      </div>
+      <div className="sm:col-span-3">
+        <label className={label} htmlFor="manufacturer_warranty_text">Manufacturer / supplier warranty</label>
+        <textarea
+          id="manufacturer_warranty_text" name="manufacturer_warranty_text" rows={3} maxLength={1000}
+          defaultValue={defaults.manufacturer_warranty_text ?? ""}
+          placeholder="e.g. Lifetime warranty against manufacturing defects, per [brand]"
+          className={`${input} w-full`}
+        />
+        <label className="mt-1 flex items-center gap-2 text-xs text-steel">
+          <input
+            type="checkbox" name="manufacturer_warranty_apply_default"
+            defaultChecked={defaults.manufacturer_warranty_apply_default ?? false}
+          />
+          Show this on the invoice by default when this part is added to an order
+          <span className="text-steel">(advisors can turn it off per line)</span>
+        </label>
+      </div>
     </div>
   );
 }

@@ -500,3 +500,68 @@ export function listTimeOffBetween(session: Session, from: string, to: string, e
       ${employeeId ? tx`AND r.employee_id = ${employeeId}` : tx``}
     ORDER BY r.from_date`);
 }
+
+// --- warranty metrics ----------------------------------------------------------
+
+export type WarrantyClaim = {
+  id: string; kind: "part" | "labour"; work_order_id: string; work_order_number: number;
+  part_id: string | null; part_sku: string | null; part_description: string | null;
+  tech_id: string | null; tech_name: string | null; cost: string; note: string | null;
+  created_at: Date;
+};
+
+/** Every time a line was put on warranty — the ledger admin reads to spot patterns. */
+export function listWarrantyClaims(session: Session, limit = 500) {
+  return inShop(session, (tx) => tx<WarrantyClaim[]>`
+    SELECT c.id, c.kind, c.work_order_id, w.number AS work_order_number,
+           c.part_id, c.part_sku, c.part_description, c.tech_id, c.tech_name,
+           c.cost, c.note, c.created_at
+    FROM grip.warranty_claims c
+    JOIN grip.work_orders w ON w.id = c.work_order_id
+    ORDER BY c.created_at DESC
+    LIMIT ${limit}`);
+}
+
+export type WarrantyByPart = {
+  part_id: string; part_sku: string | null; part_description: string | null;
+  claims: string; total_cost: string;
+};
+
+/** A part warrantied often is worth the parts department asking "should we stop stocking this?" */
+export function warrantyClaimsByPart(session: Session) {
+  return inShop(session, (tx) => tx<WarrantyByPart[]>`
+    SELECT part_id, max(part_sku) AS part_sku, max(part_description) AS part_description,
+           count(*)::text AS claims, sum(cost)::text AS total_cost
+    FROM grip.warranty_claims
+    WHERE kind = 'part' AND part_id IS NOT NULL
+    GROUP BY part_id
+    ORDER BY count(*) DESC, sum(cost) DESC`);
+}
+
+export type WarrantyByTech = {
+  tech_id: string; tech_name: string | null; claims: string; total_cost: string;
+};
+
+/** Which technician was on the job when a warranty claim was later raised against it. */
+export function warrantyClaimsByTech(session: Session) {
+  return inShop(session, (tx) => tx<WarrantyByTech[]>`
+    SELECT tech_id, max(tech_name) AS tech_name, count(*)::text AS claims, sum(cost)::text AS total_cost
+    FROM grip.warranty_claims
+    WHERE tech_id IS NOT NULL
+    GROUP BY tech_id
+    ORDER BY count(*) DESC, sum(cost) DESC`);
+}
+
+// --- business overhead -----------------------------------------------------------
+
+export type BusinessExpense = {
+  id: string; name: string; category: string | null; amount: string;
+  frequency: "monthly" | "annual" | "one_time"; note: string | null; is_active: boolean;
+};
+
+export function listBusinessExpenses(session: Session) {
+  return inShop(session, (tx) => tx<BusinessExpense[]>`
+    SELECT id, name, category, amount, frequency, note, is_active
+    FROM grip.business_expenses
+    ORDER BY is_active DESC, frequency, name`);
+}

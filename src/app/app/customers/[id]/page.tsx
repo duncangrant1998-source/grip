@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth";
 import { can } from "@/lib/permissions";
-import { getCustomer, listTaxRates } from "@/lib/queries";
+import { getCustomer, listPricingTiers, listTaxRates } from "@/lib/queries";
 import { EXEMPT_REASON_LABELS, date, money } from "@/lib/format";
 import { ActionForm } from "@/components/ActionForm";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -27,9 +27,10 @@ export default async function CustomerPage({
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { vehicle: openVehicle, panel } = await searchParams;
 
-  const [data, taxRates] = await Promise.all([
+  const [data, taxRates, pricingTiers] = await Promise.all([
     getCustomer(session, id, openVehicle),
     listTaxRates(session),
+    listPricingTiers(session, { activeOnly: true }),
   ]);
   if (!data) notFound();
 
@@ -100,7 +101,7 @@ export default async function CustomerPage({
           <h2 className="mb-4 font-semibold">Edit customer info</h2>
           <ActionForm action={updateCustomer} className="space-y-4" keepAfterSuccess>
             <input type="hidden" name="id" value={customer.id} />
-            <CustomerFields defaults={customer} taxRates={taxRates} />
+            <CustomerFields defaults={customer} taxRates={taxRates} pricingTiers={pricingTiers} />
             <button className={btn}>Save changes</button>
           </ActionForm>
         </section>

@@ -20,6 +20,7 @@ const customerSchema = z.object({
   postal_code: text(20),
   notes: text(1000),
   tax_rate_id: z.string().uuid().optional().or(z.literal("")).transform((v) => v || null),
+  pricing_tier_id: z.string().uuid().optional().or(z.literal("")).transform((v) => v || null),
   exempt_reason: z.preprocess((v) => (v === "" || v == null ? undefined : v),
     z.enum(["status_card", "government", "resale", "export", "internal", "other"]).optional()),
   exempt_reference: text(60),
@@ -62,12 +63,13 @@ export async function createCustomer(_prev: ActionState, form: FormData): Promis
       const [row] = await tx<{ id: string }[]>`
         INSERT INTO grip.customers
           (tenant_id, display_name, phone, email, address_line1, city, region,
-           postal_code, notes, tax_rate_id, exempt_reason, exempt_reference, exempt_expires_on)
+           postal_code, notes, tax_rate_id, exempt_reason, exempt_reference, exempt_expires_on,
+           pricing_tier_id)
         VALUES
           (${session.tenantId}, ${c.display_name}, ${c.phone}, ${c.email}, ${c.address_line1},
            ${c.city}, ${c.region}, ${c.postal_code}, ${c.notes}, ${c.tax_rate_id},
            ${c.exempt_reason ?? null}::grip.exempt_reason, ${c.exempt_reference},
-           ${c.exempt_expires_on}::date)
+           ${c.exempt_expires_on}::date, ${c.pricing_tier_id})
         RETURNING id`;
       let vehicleId: string | null = null;
       if (wantsVehicle && v.success) {
@@ -107,7 +109,8 @@ export async function updateCustomer(_prev: ActionState, form: FormData): Promis
         postal_code = ${c.postal_code}, notes = ${c.notes}, tax_rate_id = ${c.tax_rate_id},
         exempt_reason = ${c.exempt_reason ?? null}::grip.exempt_reason,
         exempt_reference = ${c.exempt_reference},
-        exempt_expires_on = ${c.exempt_expires_on}::date
+        exempt_expires_on = ${c.exempt_expires_on}::date,
+        pricing_tier_id = ${c.pricing_tier_id}
       WHERE id = ${id.data}`);
     revalidatePath(`/app/customers/${id.data}`);
     revalidatePath("/app", "layout");

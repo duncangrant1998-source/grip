@@ -32,6 +32,9 @@ const partFields = {
   reorder_qty: whole(100_000),
   supplier_id: optUuid,
   is_stocked: checked,
+  internal_warranty_text: optText(1000),
+  manufacturer_warranty_text: optText(1000),
+  manufacturer_warranty_apply_default: checked,
 };
 
 // --- parts -------------------------------------------------------------------------
@@ -81,11 +84,13 @@ export async function createPart(_prev: ActionState, form: FormData): Promise<Ac
       const [row] = await tx<{ id: string }[]>`
         INSERT INTO grip.parts
           (tenant_id, sku, description, category, subcategory, fitment, bin_location, unit_cost, unit_price,
-           reorder_point, reorder_qty, supplier_id, is_stocked)
+           reorder_point, reorder_qty, supplier_id, is_stocked,
+           internal_warranty_text, manufacturer_warranty_text, manufacturer_warranty_apply_default)
         VALUES
           (${session.tenantId}, ${p.sku}, ${p.description}, ${p.category}, ${p.subcategory}, ${p.fitment},
            ${p.bin_location}, ${p.unit_cost}, ${p.unit_price}, ${p.reorder_point}, ${p.reorder_qty},
-           ${supplierId}, ${p.is_stocked})
+           ${supplierId}, ${p.is_stocked},
+           ${p.internal_warranty_text}, ${p.manufacturer_warranty_text}, ${p.manufacturer_warranty_apply_default})
         RETURNING id`;
 
       await tx`INSERT INTO grip.part_stock (part_id, tenant_id) VALUES (${row.id}, ${session.tenantId})`;
@@ -140,7 +145,10 @@ export async function updatePart(_prev: ActionState, form: FormData): Promise<Ac
           sku = ${p.sku}, description = ${p.description}, category = ${p.category},
           subcategory = ${p.subcategory}, fitment = ${p.fitment}, bin_location = ${p.bin_location}, unit_cost = ${p.unit_cost}, unit_price = ${p.unit_price},
           reorder_point = ${p.reorder_point}, reorder_qty = ${p.reorder_qty},
-          supplier_id = ${supplierId}, is_stocked = ${p.is_stocked}
+          supplier_id = ${supplierId}, is_stocked = ${p.is_stocked},
+          internal_warranty_text = ${p.internal_warranty_text},
+          manufacturer_warranty_text = ${p.manufacturer_warranty_text},
+          manufacturer_warranty_apply_default = ${p.manufacturer_warranty_apply_default}
         WHERE id = ${p.id}`;
 
       // Price and cost changes matter for margin, so they leave a trail.

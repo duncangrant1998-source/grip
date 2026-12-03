@@ -87,6 +87,7 @@ export type OrderDetail = {
   labour_subtotal: string; parts_subtotal: string; subtotal: string;
   tax_total: string; total: string;
   customer_id: string; customer_name: string; customer_phone: string | null;
+  customer_pricing_tier_id: string | null;
   vehicle_id: string; vehicle: string; vin: string | null; plate: string | null;
   opened_by_name: string | null;
   notes: string | null; customer_email: string | null; appointment_id: string | null;
@@ -95,7 +96,7 @@ export type OrderDetail = {
 export type LabourLine = {
   id: string; description: string; billed_hours: string; actual_hours: string;
   rate: string; billing_mode: string; tech_id: string | null; tech_name: string | null;
-  is_taxable: boolean; added_by: string | null; created_at: Date;
+  is_taxable: boolean; is_warranty: boolean; added_by: string | null; created_at: Date;
   added_by_id: string | null; edited_by: string | null; edited_by_id: string | null;
   edited_at: Date | null;
 };
@@ -103,9 +104,17 @@ export type LabourLine = {
 export type PartLine = {
   id: string; part_id: string; sku: string; description: string; qty: number;
   unit_price: string; unit_cost?: string; qty_reserved: number; qty_consumed: number;
-  qty_backordered: number; is_taxable: boolean; added_by: string | null; created_at: Date;
+  qty_backordered: number; is_taxable: boolean; is_warranty: boolean;
+  pricing_tier_id: string | null; manufacturer_warranty_text: string | null;
+  show_manufacturer_warranty: boolean;
+  added_by: string | null; created_at: Date;
   added_by_id: string | null; edited_by: string | null; edited_by_id: string | null;
   edited_at: Date | null;
+};
+
+export type CheckinPhoto = {
+  id: string; position: string; note: string | null; mime_type: string;
+  byte_size: number; created_by: string | null; created_at: Date;
 };
 
 export type TaxLine = { component_name: string; rate_bps: number; taxable_base: string; amount: string };
@@ -130,7 +139,7 @@ export async function getOrder(session: Session, id: string) {
              w.labour_subtotal, w.parts_subtotal, w.subtotal, w.tax_total, w.total,
              w.notes, w.appointment_id,
              c.id AS customer_id, c.display_name AS customer_name, c.phone AS customer_phone,
-             c.email AS customer_email,
+             c.email AS customer_email, c.pricing_tier_id AS customer_pricing_tier_id,
              v.id AS vehicle_id,
              trim(concat_ws(' ', v.year::text, v.make, v.model, v.trim)) AS vehicle,
              v.vin, v.plate,
@@ -145,7 +154,7 @@ export async function getOrder(session: Session, id: string) {
 
     const labour = await tx<LabourLine[]>`
       SELECT l.id, l.description, l.billed_hours, l.actual_hours, l.rate, l.billing_mode,
-             l.tech_id, e.full_name AS tech_name, l.is_taxable,
+             l.tech_id, e.full_name AS tech_name, l.is_taxable, l.is_warranty,
              u.full_name AS added_by, l.added_by_user_id AS added_by_id,
              eu.full_name AS edited_by, l.edited_by_user_id AS edited_by_id, l.edited_at,
              l.created_at
@@ -159,7 +168,8 @@ export async function getOrder(session: Session, id: string) {
     const parts = await tx<PartLine[]>`
       SELECT pl.id, pl.part_id, p.sku, pl.description, pl.qty, pl.unit_price,
              ${showCost ? tx`pl.unit_cost,` : tx``}
-             pl.qty_reserved, pl.qty_consumed, pl.qty_backordered, pl.is_taxable,
+             pl.qty_reserved, pl.qty_consumed, pl.qty_backordered, pl.is_taxable, pl.is_warranty,
+             pl.pricing_tier_id, p.manufacturer_warranty_text, pl.show_manufacturer_warranty,
              u.full_name AS added_by, pl.added_by_user_id AS added_by_id,
              eu.full_name AS edited_by, pl.edited_by_user_id AS edited_by_id, pl.edited_at,
              pl.created_at
@@ -174,6 +184,14 @@ export async function getOrder(session: Session, id: string) {
       SELECT component_name, rate_bps, taxable_base, amount
       FROM grip.work_order_taxes WHERE work_order_id = ${id} ORDER BY sort_order`;
 
+    const photos = await tx<CheckinPhoto[]>`
+      SELECT ph.id, ph.position, ph.note, ph.mime_type, ph.byte_size,
+             u.full_name AS created_by, ph.created_at
+      FROM grip.work_order_checkin_photos ph
+      LEFT JOIN grip.users u ON u.id = ph.created_by
+      WHERE ph.work_order_id = ${id}
+      ORDER BY ph.created_at`;
+
     const audit = await tx<AuditEntry[]>`
       SELECT a.id::text, a.action, a.created_at, u.full_name AS actor, a.diff
       FROM grip.audit_log a
@@ -181,8 +199,21 @@ export async function getOrder(session: Session, id: string) {
       WHERE a.entity = 'work_order' AND a.entity_id = ${id}
       ORDER BY a.id DESC LIMIT 40`;
 
-    return { order, labour, parts, taxes, audit };
+    return { order, labour, parts, taxes, photos, audit };
   });
+}
+
+export type PricingTier = {
+  id: string; name: string; parts_markup_bps: number; labour_rate_adjustment_bps: number;
+  is_default: boolean; is_active: boolean;
+};
+
+export function listPricingTiers(session: Session, opts: { activeOnly?: boolean } = {}) {
+  return inShop(session, (tx) => tx<PricingTier[]>`
+    SELECT id, name, parts_markup_bps, labour_rate_adjustment_bps, is_default, is_active
+    FROM grip.customer_pricing_tiers
+    WHERE ${opts.activeOnly ? tx`is_active` : tx`true`}
+    ORDER BY is_default DESC, name`);
 }
 
 export function listTaxRates(session: Session) {
@@ -286,11 +317,11 @@ export async function getCustomer(session: Session, id: string, openVehicleId?: 
         address_line1: string | null; city: string | null; region: string | null;
         postal_code: string | null; notes: string | null; tax_rate_id: string | null;
         exempt_reason: string | null; exempt_reference: string | null;
-        exempt_expires_on: string | null; exemption_live: boolean }[]
+        exempt_expires_on: string | null; exemption_live: boolean; pricing_tier_id: string | null }[]
     >`SELECT id, display_name, phone, email, address_line1, city, region,
              postal_code, notes, tax_rate_id, exempt_reason, exempt_reference,
              to_char(exempt_expires_on, 'YYYY-MM-DD') AS exempt_expires_on,
-             grip.customer_exemption_live(id) AS exemption_live
+             grip.customer_exemption_live(id) AS exemption_live, pricing_tier_id
       FROM grip.customers WHERE id = ${id}`;
     if (!customer) return null;
 

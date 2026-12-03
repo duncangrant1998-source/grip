@@ -326,3 +326,48 @@ export async function addShiftOnDay(_prev: ActionState, form: FormData): Promise
     revalidatePath("/app/time");
   });
 }
+
+// --- business overhead -----------------------------------------------------------
+
+const expenseAmount = z.coerce.number({ invalid_type_error: "Enter an amount." })
+  .min(0, "Can't be negative.").max(10_000_000);
+
+export async function createBusinessExpense(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({
+    name: z.string().trim().min(1, "Give this cost a name.").max(120),
+    category: optText(60),
+    amount: expenseAmount,
+    frequency: z.enum(["monthly", "annual", "one_time"]),
+    note: optText(500),
+  }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const e = parsed.data;
+
+  return runAction("settings.manage", async (session) => {
+    await inShop(session, (tx) => tx`
+      SELECT grip.create_business_expense(${e.name}, ${e.category}, ${e.amount},
+        ${e.frequency}::grip.expense_frequency, ${e.note})`);
+    revalidatePath("/app/admin/overhead");
+  });
+}
+
+export async function updateBusinessExpense(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({
+    id: uuid,
+    name: z.string().trim().min(1, "Give this cost a name.").max(120),
+    category: optText(60),
+    amount: expenseAmount,
+    frequency: z.enum(["monthly", "annual", "one_time"]),
+    note: optText(500),
+    is_active: checked,
+  }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const e = parsed.data;
+
+  return runAction("settings.manage", async (session) => {
+    await inShop(session, (tx) => tx`
+      SELECT grip.update_business_expense(${e.id}, ${e.name}, ${e.category}, ${e.amount},
+        ${e.frequency}::grip.expense_frequency, ${e.note}, ${e.is_active})`);
+    revalidatePath("/app/admin/overhead");
+  });
+}

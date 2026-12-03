@@ -1,14 +1,15 @@
 import { requireSession } from "@/lib/auth";
 import { getSettings, getTaxSetup } from "@/lib/admin-queries";
+import { listPricingTiers } from "@/lib/queries";
 import { ActionForm } from "@/components/ActionForm";
-import { btn, card, input, label } from "@/components/ui";
-import { saveLabour, saveTax } from "../actions";
+import { btn, btnGhost, card, input, label } from "@/components/ui";
+import { createPricingTier, saveLabour, saveTax, updatePricingTier } from "../actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function PricingPage() {
   const session = await requireSession();
-  const [s, tax] = await Promise.all([getSettings(session), getTaxSetup(session)]);
+  const [s, tax, tiers] = await Promise.all([getSettings(session), getTaxSetup(session), listPricingTiers(session)]);
 
   return (
     <div className="mx-auto max-w-5xl space-y-8">
@@ -43,6 +44,90 @@ export default async function PricingPage() {
             </div>
           </fieldset>
           <button className={btn}>Save labour settings</button>
+        </ActionForm>
+      </section>
+
+      {/* CP pricing tiers -------------------------------------------------------------- */}
+      <section className={`${card} p-5`}>
+        <h2 className="mb-1 font-semibold">Customer-pay (CP) pricing tiers</h2>
+        <p className="mb-4 text-xs text-steel">
+          The default tier is what a regular walk-in customer pays — e.g. parts marked up 20% over
+          supplier cost. Add more tiers for accounts that pay a different rate (a fleet or dealership
+          account, a friends-and-family rate). Service and parts advisors can switch a single invoice
+          line to any active tier from a dropdown; nothing here changes a line that already has its
+          own price set.
+        </p>
+
+        <div className="space-y-3">
+          {tiers.map((t) => (
+            <ActionForm
+              key={t.id} action={updatePricingTier} keepAfterSuccess
+              className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-12 sm:items-end"
+            >
+              <input type="hidden" name="id" value={t.id} />
+              <div className="col-span-2 sm:col-span-4">
+                <label className={label}>Name</label>
+                <input name="name" defaultValue={t.name} required className={`${input} w-full`} />
+              </div>
+              <div className="sm:col-span-3">
+                <label className={label}>Parts markup over cost</label>
+                <div className="relative">
+                  <input
+                    name="parts_markup_pct" inputMode="decimal" required
+                    defaultValue={(t.parts_markup_bps / 100).toString()}
+                    className={`${input} w-full pr-7 text-right`}
+                  />
+                  <span className="pointer-events-none absolute right-2.5 top-2 text-sm text-steel">%</span>
+                </div>
+              </div>
+              <div className="sm:col-span-3">
+                <label className={label}>Labour rate adjustment</label>
+                <div className="relative">
+                  <input
+                    name="labour_rate_adjustment_pct" inputMode="decimal" required
+                    defaultValue={(t.labour_rate_adjustment_bps / 100).toString()}
+                    className={`${input} w-full pr-7 text-right`}
+                  />
+                  <span className="pointer-events-none absolute right-2.5 top-2 text-sm text-steel">%</span>
+                </div>
+              </div>
+              <label className="flex items-center gap-1.5 text-xs text-steel sm:col-span-1">
+                <input type="checkbox" name="is_default" value="on" defaultChecked={t.is_default} />
+                Default
+              </label>
+              <label className="flex items-center gap-1.5 text-xs text-steel sm:col-span-1">
+                <input type="checkbox" name="is_active" value="on" defaultChecked={t.is_active} />
+                Active
+              </label>
+              <button className={`${btnGhost} sm:col-span-12`}>Save</button>
+            </ActionForm>
+          ))}
+        </div>
+
+        <ActionForm action={createPricingTier} className="mt-4 grid grid-cols-2 gap-3 rounded-lg border border-dashed border-slate-300 p-3 sm:grid-cols-12 sm:items-end">
+          <div className="col-span-2 sm:col-span-4">
+            <label className={label}>New tier name</label>
+            <input name="name" placeholder="e.g. Fleet account" required className={`${input} w-full`} />
+          </div>
+          <div className="sm:col-span-3">
+            <label className={label}>Parts markup over cost</label>
+            <div className="relative">
+              <input name="parts_markup_pct" inputMode="decimal" required defaultValue="20" className={`${input} w-full pr-7 text-right`} />
+              <span className="pointer-events-none absolute right-2.5 top-2 text-sm text-steel">%</span>
+            </div>
+          </div>
+          <div className="sm:col-span-3">
+            <label className={label}>Labour rate adjustment</label>
+            <div className="relative">
+              <input name="labour_rate_adjustment_pct" inputMode="decimal" required defaultValue="0" className={`${input} w-full pr-7 text-right`} />
+              <span className="pointer-events-none absolute right-2.5 top-2 text-sm text-steel">%</span>
+            </div>
+          </div>
+          <label className="flex items-center gap-1.5 text-xs text-steel sm:col-span-2">
+            <input type="checkbox" name="is_default" value="on" />
+            Make default
+          </label>
+          <button className={`${btn} sm:col-span-12`}>Add tier</button>
         </ActionForm>
       </section>
 

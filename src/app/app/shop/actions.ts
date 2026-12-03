@@ -248,3 +248,46 @@ export async function deleteBay(_prev: ActionState, form: FormData): Promise<Act
     refresh();
   });
 }
+
+// --- CP pricing tiers -----------------------------------------------------------
+
+const pct = (max: number, label: string) =>
+  z.coerce.number({ invalid_type_error: `Enter ${label} as a percentage.` })
+    .finite().min(-100, "That's too far negative.").max(max, "That rate looks too high — check it.");
+
+export async function createPricingTier(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({
+    name: z.string().trim().min(1, "Give the tier a name.").max(80),
+    parts_markup_pct: pct(500, "the parts markup"),
+    labour_rate_adjustment_pct: pct(500, "the labour rate adjustment"),
+    is_default: z.preprocess((v) => v === "on", z.boolean()),
+  }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const t = parsed.data;
+
+  return runAction("settings.manage", async (session) => {
+    await inShop(session, (tx) => tx`
+      SELECT grip.create_pricing_tier(${t.name}, ${t.parts_markup_pct}, ${t.labour_rate_adjustment_pct}, ${t.is_default})`);
+    revalidatePath("/app/shop/pricing");
+  });
+}
+
+export async function updatePricingTier(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({
+    id: uuid,
+    name: z.string().trim().min(1, "Give the tier a name.").max(80),
+    parts_markup_pct: pct(500, "the parts markup"),
+    labour_rate_adjustment_pct: pct(500, "the labour rate adjustment"),
+    is_default: z.preprocess((v) => v === "on", z.boolean()),
+    is_active: z.preprocess((v) => v === "on", z.boolean()),
+  }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const t = parsed.data;
+
+  return runAction("settings.manage", async (session) => {
+    await inShop(session, (tx) => tx`
+      SELECT grip.update_pricing_tier(${t.id}, ${t.name}, ${t.parts_markup_pct},
+        ${t.labour_rate_adjustment_pct}, ${t.is_default}, ${t.is_active})`);
+    revalidatePath("/app/shop/pricing");
+  });
+}

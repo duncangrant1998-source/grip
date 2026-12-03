@@ -64,6 +64,7 @@ export async function addLabour(_prev: ActionState, form: FormData): Promise<Act
     mode: z.enum(["flat_rate", "straight_time"]).optional(),
     tech_id: optUuid,
     taxable: checked,
+    pricing_tier_id: optUuid,
   }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return bad(parsed);
   const l = parsed.data;
@@ -84,7 +85,8 @@ export async function addLabour(_prev: ActionState, form: FormData): Promise<Act
 
     await inShop(session, (tx) => tx`
       SELECT grip.add_labour_line(${l.work_order_id}, ${l.description}, ${l.hours},
-        ${l.actual_hours ?? null}, ${rate}, ${l.mode ?? null}, ${techId}, ${l.taxable})`);
+        ${l.actual_hours ?? null}, ${rate}, ${l.mode ?? null}, ${techId}, ${l.taxable},
+        ${l.pricing_tier_id ?? null})`);
     refresh(l.work_order_id);
   });
 }
@@ -152,6 +154,7 @@ export async function addPart(_prev: ActionState, form: FormData): Promise<Actio
     part_id: uuid,
     qty: z.coerce.number().int("Whole numbers only.").min(1, "Quantity must be at least 1.").max(9999),
     allow_backorder: checked,
+    pricing_tier_id: optUuid,
   }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return bad(parsed);
   const p = parsed.data;
@@ -162,7 +165,130 @@ export async function addPart(_prev: ActionState, form: FormData): Promise<Actio
     }
     await inShop(session, (tx) => tx`
       SELECT grip.add_part_to_work_order(${p.work_order_id}, ${p.part_id}, ${p.qty},
-                                         ${session.userId}, ${p.allow_backorder})`);
+                                         ${session.userId}, ${p.allow_backorder}, ${null},
+                                         ${p.pricing_tier_id ?? null})`);
+    refresh(p.work_order_id);
+  });
+}
+
+/** Changes which CP tier prices a part line already on the order — recomputes the price right away. */
+export async function setPartLinePricingTier(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({ work_order_id: uuid, line_id: uuid, pricing_tier_id: optUuid })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const p = parsed.data;
+
+  return runAction("workorders.addPart", async (session) => {
+    if (!(await canSeeOrder(session, p.work_order_id))) {
+      throw Object.assign(new Error("Work order not found."), { code: "P0001" });
+    }
+    await inShop(session, (tx) => tx`
+      SELECT grip.set_part_line_pricing_tier(${p.line_id}, ${p.pricing_tier_id ?? null})`);
+    refresh(p.work_order_id);
+  });
+}
+
+/** Whether the part's manufacturer/supplier warranty text prints on this line's invoice. */
+export async function setPartLineManufacturerWarranty(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({ work_order_id: uuid, line_id: uuid, show: checked })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const p = parsed.data;
+
+  return runAction("workorders.addPart", async (session) => {
+    if (!(await canSeeOrder(session, p.work_order_id))) {
+      throw Object.assign(new Error("Work order not found."), { code: "P0001" });
+    }
+    await inShop(session, (tx) => tx`SELECT grip.set_part_line_manufacturer_warranty(${p.line_id}, ${p.show})`);
+    refresh(p.work_order_id);
+  });
+}
+
+/**
+ * Marks a part line as warranty work: the customer is charged nothing for it.
+ * Needs a technician attributed to the original job — part lines carry no
+ * tech of their own — and the claim is logged so admin can see which parts
+ * and which techs keep generating warranty work.
+ */
+export async function setPartLineWarranty(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({
+    work_order_id: uuid, line_id: uuid, warranty: checked,
+    tech_id: optUuid, note: z.string().trim().max(500).optional(),
+  }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const p = parsed.data;
+
+  return runAction("workorders.addPart", async (session) => {
+    if (!(await canSeeOrder(session, p.work_order_id))) {
+      throw Object.assign(new Error("Work order not found."), { code: "P0001" });
+    }
+    if (p.warranty && !p.tech_id) {
+      throw Object.assign(new Error("Pick which technician worked on the vehicle."), { code: "P0001" });
+    }
+    await inShop(session, (tx) => tx`
+      SELECT grip.set_part_line_warranty(${p.line_id}, ${p.warranty}, ${p.tech_id ?? null}, ${p.note ?? null})`);
+    refresh(p.work_order_id);
+  });
+}
+
+/** Marks a labour line as warranty work — the tech is already on the line, so nothing more is needed. */
+export async function setLabourLineWarranty(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({
+    work_order_id: uuid, line_id: uuid, warranty: checked, note: z.string().trim().max(500).optional(),
+  }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const l = parsed.data;
+
+  return runAction("workorders.addLabour", async (session) => {
+    if (!(await canSeeOrder(session, l.work_order_id))) {
+      throw Object.assign(new Error("Work order not found."), { code: "P0001" });
+    }
+    await inShop(session, (tx) => tx`
+      SELECT grip.set_labour_line_warranty(${l.line_id}, ${l.warranty}, ${l.note ?? null})`);
+    refresh(l.work_order_id);
+  });
+}
+
+// --- vehicle check-in photos -----------------------------------------------------
+
+const CHECKIN_PHOTO_MIME = new Set(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"]);
+const MAX_CHECKIN_PHOTO_BYTES = 8_000_000;
+
+export async function uploadCheckinPhoto(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const work_order_id = String(form.get("work_order_id") ?? "");
+  const position = String(form.get("position") ?? "other");
+  const note = String(form.get("note") ?? "").trim().slice(0, 300) || null;
+  if (!uuid.safeParse(work_order_id).success) return { error: "Work order not found." };
+  if (!["front", "rear", "left", "right", "other"].includes(position)) return { error: "Choose a side." };
+
+  const file = form.get("photo");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose a photo to upload." };
+  if (!CHECKIN_PHOTO_MIME.has(file.type)) return { error: "Upload a JPEG, PNG, WebP or HEIC photo." };
+  if (file.size > MAX_CHECKIN_PHOTO_BYTES) return { error: "That photo is too large — keep it under 8 MB." };
+
+  const buf = Buffer.from(await file.arrayBuffer());
+
+  return runAction("workorders.checkin", async (session) => {
+    if (!(await canSeeOrder(session, work_order_id))) {
+      throw Object.assign(new Error("Work order not found."), { code: "P0001" });
+    }
+    await inShop(session, (tx) => tx`
+      SELECT grip.add_checkin_photo(${work_order_id}, ${position}::grip.checkin_photo_position,
+        ${note}, ${file.type}, ${file.size}, ${buf})`);
+    refresh(work_order_id);
+  });
+}
+
+export async function removeCheckinPhoto(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({ work_order_id: uuid, photo_id: uuid }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const p = parsed.data;
+
+  return runAction("workorders.checkin", async (session) => {
+    if (!(await canSeeOrder(session, p.work_order_id))) {
+      throw Object.assign(new Error("Work order not found."), { code: "P0001" });
+    }
+    await inShop(session, (tx) => tx`SELECT grip.remove_checkin_photo(${p.photo_id})`);
     refresh(p.work_order_id);
   });
 }

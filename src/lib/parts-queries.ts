@@ -114,6 +114,8 @@ export type PartDetail = {
   reorder_point: number; reorder_qty: number; supplier_id: string | null;
   is_stocked: boolean; is_active: boolean;
   on_hand: number; reserved: number; on_order: number;
+  internal_warranty_text: string | null; manufacturer_warranty_text: string | null;
+  manufacturer_warranty_apply_default: boolean;
 };
 
 export type Movement = {
@@ -126,6 +128,7 @@ export async function getPart(session: Session, id: string) {
     const [part] = await tx<PartDetail[]>`
       SELECT p.id, p.sku, p.description, p.category, p.subcategory, p.fitment, p.bin_location, p.unit_cost, p.unit_price,
              p.reorder_point, p.reorder_qty, p.supplier_id, p.is_stocked, p.is_active,
+             p.internal_warranty_text, p.manufacturer_warranty_text, p.manufacturer_warranty_apply_default,
              coalesce(s.qty_on_hand, 0) AS on_hand, coalesce(s.qty_reserved, 0) AS reserved,
              coalesce(s.qty_on_order, 0) AS on_order
       FROM grip.parts p LEFT JOIN grip.part_stock s ON s.part_id = p.id
