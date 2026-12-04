@@ -76,7 +76,7 @@ export function CheckinPhotos({
       )}
 
       {open && editable && (
-        <ActionForm action={uploadCheckinPhoto} className="mt-4 flex flex-wrap items-end gap-3 rounded-md border border-slate-200 px-3 py-2.5">
+        <ActionForm action={uploadCheckinPhoto} className="mt-4 flex w-fit flex-wrap items-end gap-3 rounded-md border border-slate-200 px-3 py-2.5">
           <input type="hidden" name="work_order_id" value={orderId} />
           <div>
             <label className={label} htmlFor="ci-position">Side</label>
