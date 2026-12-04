@@ -84,12 +84,16 @@ export default async function WorkOrderPage({
     getSettings(session),
     (mayPart || mayLabour) ? listPricingTiers(session, { activeOnly: true }) : Promise.resolve([]),
   ]);
+  // Each tier carries two separate numbers (parts markup, labour adjustment);
+  // say which one a dropdown is showing so "+0%" on labour isn't read as the
+  // tier's parts markup. Keeps decimals like 12.5% instead of rounding them away.
+  const pct = (bps: number) => `${bps >= 0 ? "+" : ""}${Number((bps / 100).toFixed(2))}%`;
   const tierOptions = pricingTiers.map((t) => ({
-    value: t.id, label: `${t.name} (cost +${(t.parts_markup_bps / 100).toFixed(0)}%)`,
+    value: t.id, label: `${t.name} — parts ${pct(t.parts_markup_bps)} over cost`,
   }));
   const labourTierOptions = pricingTiers.map((t) => ({
     value: t.id,
-    label: `${t.name} (rate ${t.labour_rate_adjustment_bps >= 0 ? "+" : ""}${(t.labour_rate_adjustment_bps / 100).toFixed(0)}%)`,
+    label: `${t.name} — labour rate ${pct(t.labour_rate_adjustment_bps)}`,
   }));
   // What a new line prices at if nobody touches the dropdown: the customer's
   // own standing tier, or else the shop's default CP tier — never a bare,
