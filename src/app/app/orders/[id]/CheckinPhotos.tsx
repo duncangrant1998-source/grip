@@ -30,7 +30,7 @@ export function CheckinPhotos({
   const [open, setOpen] = useState(photos.length === 0 && editable);
 
   return (
-    <div className={card}>
+    <section className={`${card} p-5`}>
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Vehicle check-in photos</h2>
         {editable && (
@@ -76,27 +76,31 @@ export function CheckinPhotos({
       )}
 
       {open && editable && (
-        <ActionForm action={uploadCheckinPhoto} className="mt-4 flex w-fit flex-wrap items-end gap-3 rounded-md border border-slate-200 px-3 py-2.5">
+        <ActionForm
+          action={uploadCheckinPhoto}
+          className="mt-4 grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:grid-cols-[10rem_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
+        >
           <input type="hidden" name="work_order_id" value={orderId} />
           <div>
             <label className={label} htmlFor="ci-position">Side</label>
-            <select id="ci-position" name="position" defaultValue="front" className={`${input} w-28`}>
+            <select id="ci-position" name="position" defaultValue="front" className={`${input} h-10 w-full`}>
               {POSITIONS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
             </select>
           </div>
           <div>
             <label className={label} htmlFor="ci-note">Damage notes</label>
             <input id="ci-note" name="note" maxLength={300} placeholder="e.g. scuff on rear bumper"
-              className={`${input} w-64`} />
+              className={`${input} h-10 w-full`} />
           </div>
           <div>
             <label className={label} htmlFor="ci-photo">Photo</label>
             <input id="ci-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
-              required className={`${input} w-64`} />
+              required
+              className={`${input} h-10 w-full file:mr-3 file:cursor-pointer file:rounded file:border-0 file:bg-slate-100 file:px-3 file:py-1 file:text-xs file:font-medium file:text-ink hover:file:bg-slate-200`} />
           </div>
-          <button className={btn}>Add</button>
+          <button className={`${btn} h-10`}>Add</button>
         </ActionForm>
       )}
-    </div>
+    </section>
   );
 }
