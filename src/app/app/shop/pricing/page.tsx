@@ -4,6 +4,7 @@ import { listPricingTiers } from "@/lib/queries";
 import { ActionForm } from "@/components/ActionForm";
 import { btn, btnGhost, card, input, label } from "@/components/ui";
 import { createPricingTier, deletePricingTier, saveLabour, saveTax, updatePricingTier } from "../actions";
+import { DeleteTierButton } from "./DeleteTierButton";
 
 export const dynamic = "force-dynamic";
 
@@ -106,12 +107,7 @@ export default async function PricingPage() {
             </ActionForm>
             <ActionForm action={deletePricingTier} className="mt-2 flex justify-end">
               <input type="hidden" name="id" value={t.id} />
-              <button
-                className="text-xs font-medium text-red-700 hover:underline"
-                onClick={(e) => { if (!confirm(`Delete the "${t.name}" pricing tier? Any line using it keeps its price but loses the tier.`)) e.preventDefault(); }}
-              >
-                Delete tier
-              </button>
+              <DeleteTierButton tierName={t.name} />
             </ActionForm>
           </div>
           ))}

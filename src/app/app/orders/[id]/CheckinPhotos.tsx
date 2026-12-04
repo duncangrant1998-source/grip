@@ -76,23 +76,23 @@ export function CheckinPhotos({
       )}
 
       {open && editable && (
-        <ActionForm action={uploadCheckinPhoto} className="mt-4 flex flex-wrap items-end gap-3">
+        <ActionForm action={uploadCheckinPhoto} className="mt-4 flex flex-wrap items-end gap-3 rounded-md border border-slate-200 px-3 py-2.5">
           <input type="hidden" name="work_order_id" value={orderId} />
-          <div className="w-28">
+          <div>
             <label className={label} htmlFor="ci-position">Side</label>
-            <select id="ci-position" name="position" defaultValue="front" className={`${input} w-full`}>
+            <select id="ci-position" name="position" defaultValue="front" className={`${input} w-28`}>
               {POSITIONS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
             </select>
           </div>
-          <div className="min-w-0 flex-1 basis-56">
+          <div>
             <label className={label} htmlFor="ci-note">Damage notes</label>
             <input id="ci-note" name="note" maxLength={300} placeholder="e.g. scuff on rear bumper"
-              className={`${input} w-full`} />
+              className={`${input} w-64`} />
           </div>
           <div>
             <label className={label} htmlFor="ci-photo">Photo</label>
             <input id="ci-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
-              required className={`${input} max-w-xs`} />
+              required className={`${input} w-64`} />
           </div>
           <button className={btn}>Add</button>
         </ActionForm>
