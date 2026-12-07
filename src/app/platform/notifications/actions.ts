@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { inShop, requirePlatformAdmin } from "@/lib/auth";
+import { asOperator, requirePlatformAdmin } from "@/lib/auth";
 import type { ActionState } from "@/lib/action";
 
 export async function markNotificationRead(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -10,7 +10,7 @@ export async function markNotificationRead(_prev: ActionState, form: FormData): 
   if (!parsed.success) return { error: "Check the form and try again." };
 
   const session = await requirePlatformAdmin();
-  await inShop(session, (tx) => tx`SELECT grip.mark_notification_read(${parsed.data.id})`);
+  await asOperator(session, (tx) => tx`SELECT grip.mark_notification_read(${parsed.data.id})`);
   revalidatePath("/platform/notifications");
   revalidatePath("/platform");
   return { ok: true, nonce: Date.now() };
@@ -18,7 +18,7 @@ export async function markNotificationRead(_prev: ActionState, form: FormData): 
 
 export async function markAllNotificationsRead(_prev: ActionState): Promise<ActionState> {
   const session = await requirePlatformAdmin();
-  await inShop(session, (tx) => tx`SELECT grip.mark_all_notifications_read()`);
+  await asOperator(session, (tx) => tx`SELECT grip.mark_all_notifications_read()`);
   revalidatePath("/platform/notifications");
   revalidatePath("/platform");
   return { ok: true, nonce: Date.now() };

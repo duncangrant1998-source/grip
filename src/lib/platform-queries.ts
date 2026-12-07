@@ -1,5 +1,5 @@
 import "server-only";
-import { inShop } from "./auth";
+import { asOperator, inShop } from "./auth";
 import type { Session } from "./session";
 
 // Every query here depends on the session carrying isPlatformAdmin — RLS
@@ -12,7 +12,7 @@ export type ShopRow = {
 };
 
 export function listShops(session: Session) {
-  return inShop(
+  return asOperator(
     session,
     (tx) => tx<ShopRow[]>`
       SELECT t.id, t.name, t.slug, t.plan, t.status,
@@ -26,7 +26,7 @@ export function listShops(session: Session) {
 export type TenantOption = { id: string; name: string; slug: string };
 
 export function listTenantOptions(session: Session) {
-  return inShop(
+  return asOperator(
     session,
     (tx) => tx<TenantOption[]>`SELECT id, name, slug FROM grip.tenants ORDER BY name`,
   );
@@ -42,7 +42,7 @@ export type SupportRequestRow = {
 };
 
 export function listSupportRequests(session: Session) {
-  return inShop(
+  return asOperator(
     session,
     (tx) => tx<SupportRequestRow[]>`
       SELECT r.id, r.tenant_id, t.name AS shop_name, r.subject, r.message, r.status,
@@ -81,7 +81,7 @@ export type SecurityEventRow = {
 };
 
 export function listSecurityEvents(session: Session, limit = 100) {
-  return inShop(
+  return asOperator(
     session,
     (tx) => tx<SecurityEventRow[]>`
       SELECT e.id, e.kind, e.tenant_id, t.name AS shop_name,
@@ -105,7 +105,7 @@ export type PaymentRow = {
 };
 
 export function listPayments(session: Session) {
-  return inShop(
+  return asOperator(
     session,
     (tx) => tx<PaymentRow[]>`
       SELECT p.id, p.tenant_id, t.name AS shop_name, p.amount, p.currency,
@@ -119,7 +119,7 @@ export function listPayments(session: Session) {
 export type PaymentSummary = { due: number; overdue: number; paid_last_30d: string };
 
 export function paymentSummary(session: Session) {
-  return inShop(session, async (tx) => {
+  return asOperator(session, async (tx) => {
     const [row] = await tx<{ due: string; overdue: string; paid_last_30d: string }[]>`
       SELECT
         count(*) FILTER (WHERE status = 'due') AS due,
@@ -141,7 +141,7 @@ export type NotificationRow = {
 };
 
 export function listNotifications(session: Session, onlyUnread = false) {
-  return inShop(
+  return asOperator(
     session,
     (tx) => tx<NotificationRow[]>`
       SELECT n.id, n.kind, n.tenant_id, t.name AS shop_name, n.title, n.body, n.is_read,
@@ -155,7 +155,7 @@ export function listNotifications(session: Session, onlyUnread = false) {
 }
 
 export function unreadNotificationCount(session: Session) {
-  return inShop(session, async (tx) => {
+  return asOperator(session, async (tx) => {
     const [row] = await tx<{ count: string }[]>`
       SELECT count(*) FROM grip.platform_notifications WHERE NOT is_read`;
     return Number(row.count);

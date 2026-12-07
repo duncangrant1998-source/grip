@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { inShop, requirePlatformAdmin } from "@/lib/auth";
+import { asOperator, requirePlatformAdmin } from "@/lib/auth";
 import type { ActionState } from "@/lib/action";
 
 function bad(p: { success: false; error: z.ZodError }): ActionState {
@@ -28,7 +28,7 @@ export async function recordPayment(_prev: ActionState, form: FormData): Promise
 
   try {
     const session = await requirePlatformAdmin();
-    await inShop(session, (tx) => tx`
+    await asOperator(session, (tx) => tx`
       INSERT INTO grip.payments
         (tenant_id, amount, status, period_start, period_end, due_date, note,
          paid_at, created_by_user_id)
@@ -54,7 +54,7 @@ export async function updatePaymentStatus(_prev: ActionState, form: FormData): P
 
   try {
     const session = await requirePlatformAdmin();
-    await inShop(session, (tx) => tx`
+    await asOperator(session, (tx) => tx`
       UPDATE grip.payments
       SET status = ${p.status}::grip.payment_status,
           paid_at = CASE WHEN ${p.status} = 'paid' THEN now() ELSE NULL END

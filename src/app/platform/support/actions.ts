@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { inShop, requirePlatformAdmin } from "@/lib/auth";
+import { asOperator, requirePlatformAdmin } from "@/lib/auth";
 import type { ActionState } from "@/lib/action";
 
 const statusEnum = z.enum(["open", "in_progress", "resolved"]);
@@ -13,7 +13,7 @@ export async function setSupportRequestStatus(_prev: ActionState, form: FormData
 
   try {
     const session = await requirePlatformAdmin();
-    await inShop(session, (tx) => tx`
+    await asOperator(session, (tx) => tx`
       SELECT grip.set_support_request_status(${parsed.data.id}, ${parsed.data.status}::grip.support_request_status)`);
     revalidatePath("/platform/support");
     revalidatePath("/platform/notifications");

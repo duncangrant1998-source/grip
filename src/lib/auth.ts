@@ -130,17 +130,33 @@ export async function requirePlatformAdmin(): Promise<Session> {
   return session;
 }
 
-/** Run a query scoped to the signed-in user's shop. */
+/**
+ * Run a query scoped to the signed-in user's shop.
+ *
+ * Never carries operator rights, even when the user is a platform operator.
+ * Shop screens list rows without a tenant filter and rely on row-level
+ * security, so passing the operator flag here showed every shop's records
+ * together (two "PO #1001"s from two different shops) and let new records
+ * pick up another shop's suppliers or customers.
+ */
 export function inShop<T>(
   session: Session,
   fn: Parameters<typeof withTenant<T>>[1],
 ): Promise<T> {
   return withTenant(
-    {
-      tenantId: session.tenantId,
-      userId: session.userId,
-      isPlatformAdmin: session.isPlatformAdmin,
-    },
+    { tenantId: session.tenantId, userId: session.userId, isPlatformAdmin: false },
+    fn,
+  );
+}
+
+/** Cross-shop query for the /platform console. Operators only. */
+export function asOperator<T>(
+  session: Session,
+  fn: Parameters<typeof withTenant<T>>[1],
+): Promise<T> {
+  if (!session.isPlatformAdmin) throw new Error("Platform operator access required");
+  return withTenant(
+    { tenantId: session.tenantId, userId: session.userId, isPlatformAdmin: true },
     fn,
   );
 }

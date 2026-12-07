@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { inShop, requirePlatformAdmin } from "@/lib/auth";
+import { asOperator, requirePlatformAdmin } from "@/lib/auth";
 import type { ActionState } from "@/lib/action";
 
 function bad(p: { success: false; error: z.ZodError }): ActionState {
@@ -25,7 +25,7 @@ export async function setAddonStatus(_prev: ActionState, form: FormData): Promis
 
   try {
     const session = await requirePlatformAdmin();
-    await inShop(session, (tx) => tx`
+    await asOperator(session, (tx) => tx`
       INSERT INTO grip.shop_addons (tenant_id, addon_key, status, granted_by, granted_at)
       VALUES (${p.tenant_id}, 'client_messaging'::grip.addon_key, ${p.status}::grip.addon_status,
               ${session.userId}, now())

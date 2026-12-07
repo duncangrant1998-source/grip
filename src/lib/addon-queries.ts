@@ -1,5 +1,5 @@
 import "server-only";
-import { inShop } from "./auth";
+import { asOperator, inShop } from "./auth";
 import type { Session } from "./session";
 
 export type AddonKey = "client_messaging";
@@ -52,7 +52,7 @@ export type ShopAddonRow = {
 
 /** Every shop that has ever requested or been granted this add-on, newest request first. */
 export function listAddonRequests(session: Session, key: AddonKey) {
-  return inShop(session, (tx) => tx<ShopAddonRow[]>`
+  return asOperator(session, (tx) => tx<ShopAddonRow[]>`
     SELECT a.tenant_id, t.name AS shop_name, a.addon_key, a.status,
            a.requested_at, a.granted_at, a.note
     FROM grip.shop_addons a
@@ -63,7 +63,7 @@ export function listAddonRequests(session: Session, key: AddonKey) {
 
 /** Shops with no row yet for this add-on at all — for a "grant directly" picker. */
 export function listTenantsWithoutAddon(session: Session, key: AddonKey) {
-  return inShop(session, (tx) => tx<{ id: string; name: string }[]>`
+  return asOperator(session, (tx) => tx<{ id: string; name: string }[]>`
     SELECT t.id, t.name FROM grip.tenants t
     WHERE NOT EXISTS (
       SELECT 1 FROM grip.shop_addons a WHERE a.tenant_id = t.id AND a.addon_key = ${key})
