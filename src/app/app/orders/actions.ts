@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { inShop } from "@/lib/auth";
 import { runAction, redirect, type ActionState } from "@/lib/action";
-import { can, canTransition, type WorkOrderStatus } from "@/lib/permissions";
+import { can, canTransition, statusChoices, type WorkOrderStatus } from "@/lib/permissions";
 import { canSeeOrder, ownEmployeeId } from "@/lib/queries";
 import { sendClientMessage as sendViaProvider } from "@/lib/client-notify";
 
@@ -443,6 +443,33 @@ export async function transition(_prev: ActionState, form: FormData): Promise<Ac
     }
     await inShop(session, (tx) => tx`
       SELECT grip.transition_work_order(${t.work_order_id}, ${t.to}::grip.work_order_status)`);
+    refresh(t.work_order_id);
+  });
+}
+
+/** The status dropdown: any status the role is offered, forwards or back. */
+export async function changeStatus(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({
+    work_order_id: uuid,
+    to: z.enum(["quote", "approved", "in_progress", "completed", "invoiced", "paid", "cancelled"],
+      { errorMap: () => ({ message: "Choose a status first." }) }),
+  }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const t = parsed.data;
+
+  return runAction("workorders.changeStatus", async (session) => {
+    if (!(await canSeeOrder(session, t.work_order_id))) {
+      throw Object.assign(new Error("Work order not found."), { code: "P0001" });
+    }
+    await inShop(session, async (tx) => {
+      // Checked against the status as it is now, not as the page last saw it.
+      const [cur] = await tx<{ status: WorkOrderStatus }[]>`
+        SELECT status FROM grip.work_orders WHERE id = ${t.work_order_id} FOR UPDATE`;
+      if (!cur || !statusChoices(session.role, cur.status, session.extraRoles).includes(t.to)) {
+        throw Object.assign(new Error("Your role can't move this work order to that status."), { code: "P0001" });
+      }
+      await tx`SELECT grip.set_work_order_status(${t.work_order_id}, ${t.to}::grip.work_order_status)`;
+    });
     refresh(t.work_order_id);
   });
 }

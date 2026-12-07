@@ -1,14 +1,13 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { requireSession } from "@/lib/auth";
-import { can, canTransition, type WorkOrderStatus } from "@/lib/permissions";
+import { requireSession, inShop } from "@/lib/auth";
+import { can, canTransition, statusChoices, type WorkOrderStatus } from "@/lib/permissions";
 import { getOrder, listPricingTiers, listTaxRates, listTechnicians, searchParts } from "@/lib/queries";
 import { getSettings, orderJobTime } from "@/lib/admin-queries";
 import { resolvePartSearch } from "@/lib/parts-queries";
 import {
   EXEMPT_REASON_LABELS, MODE_LABELS, bpsToPercent, dateTime, isDetailsEditable, isEditable,
-  isLabourEditable, money,
-} from "@/lib/format";
+  isLabourEditable, money, STATUS_LABELS } from "@/lib/format";
 import { ActionForm } from "@/components/ActionForm";
 import { formatDuration } from "@/lib/dates";
 import { TaxToggle } from "@/components/TaxToggle";
@@ -20,7 +19,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { btn, btnDanger, btnGhost, card, input, label } from "@/components/ui";
 import {
   addPart, removePart, setExemption, setLabourMode, setPartLineManufacturerWarranty,
-  setPartLinePricingTier, setPartLineTaxable, setPartLineWarranty, setTax, transition,
+  setPartLinePricingTier, setPartLineTaxable, setPartLineWarranty, setTax, transition, changeStatus,
 } from "../actions";
 import { describeAudit } from "./audit";
 import { DetailsEditor, NotesBox } from "./AutoSave";
@@ -113,7 +112,14 @@ export default async function WorkOrderPage({
 
   const next = NEXT_STEP[order.status];
   const mayAdvance = next && canTransition(session.role, next.to, session.extraRoles);
-  const mayCancel = ["quote", "approved", "in_progress"].includes(order.status) &&
+  // Safe to deploy before migration 0032: until its function exists, the page
+  // keeps the old Cancel button instead of a dropdown that would only error.
+  const [{ ready }] = await inShop(session, (tx) => tx<{ ready: boolean }[]>`
+    SELECT to_regprocedure('grip.set_work_order_status(uuid, grip.work_order_status)') IS NOT NULL AS ready`);
+  const choices = ready
+    ? statusChoices(session.role, order.status as WorkOrderStatus, session.extraRoles)
+    : [];
+  const mayCancel = !ready && ["quote", "approved", "in_progress"].includes(order.status) &&
     canTransition(session.role, "cancelled", session.extraRoles);
   const hasBackorder = parts.some((p) => p.qty_backordered > 0);
 
@@ -168,6 +174,18 @@ export default async function WorkOrderPage({
               <input type="hidden" name="work_order_id" value={order.id} />
               <input type="hidden" name="to" value="cancelled" />
               <button className={btnDanger}>Cancel order</button>
+            </ActionForm>
+          )}
+          {choices.length > 0 && (
+            <ActionForm key={order.status} action={changeStatus} className="flex flex-wrap items-center gap-2">
+              <input type="hidden" name="work_order_id" value={order.id} />
+              <select name="to" defaultValue="" required aria-label="Change status" className={input}>
+                <option value="" disabled>Change status…</option>
+                {choices.map((c) => (
+                  <option key={c} value={c}>{STATUS_LABELS[c]}</option>
+                ))}
+              </select>
+              <button className={btnGhost}>Update</button>
             </ActionForm>
           )}
           {mayAdvance && next && (

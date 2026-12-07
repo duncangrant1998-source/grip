@@ -5,9 +5,11 @@ import type { OrderDetail, LabourLine, PartLine, TaxLine } from "@/lib/queries";
 /**
  * The three built-in print layouts, chosen in My Shop > Details and applied
  * here. All three show the same data (see print/page.tsx for what's
- * deliberately left off a customer-facing document) — only the arrangement
- * changes. `logoPosition` is honoured by all three so a shop isn't locked
- * into one look just to move its logo.
+ * deliberately left off a customer-facing document) — only the styling
+ * changes. All three put the shop top left and the customer and vehicle top
+ * right. `logoPosition` is honoured by all three: it moves the logo along its
+ * own row above that header, so a shop isn't locked into one look just to
+ * move its logo.
  */
 
 type Shop = {
@@ -44,40 +46,45 @@ function Logo({ shop, className }: { shop: Shop | undefined; className?: string 
   return <img src={shop.logo_url} alt="" className={className} />;
 }
 
-function justifyFor(pos: InvoiceLogoPosition) {
-  return pos === "left" ? "items-start" : pos === "right" ? "items-end" : "items-center";
+function LogoRow({ shop, position, className }: { shop: Shop | undefined; position: InvoiceLogoPosition; className: string }) {
+  if (!shop?.logo_url) return null;
+  const justify = position === "left" ? "justify-start" : position === "right" ? "justify-end" : "justify-center";
+  return (
+    <div className={`mb-3 flex ${justify}`}>
+      <Logo shop={shop} className={className} />
+    </div>
+  );
 }
 
 // --- Classic -------------------------------------------------------------------------
-// The original Grip layout: plain two-column header, shop details opposite the
-// document title and totals. Businesslike, no colour.
+// The original Grip layout: plain two-column header, document title on its own
+// ruled row beneath it. Businesslike, no colour.
 
 export function ClassicTemplate(p: PrintProps) {
   const { shop, order, labour, parts, taxes, isInvoice, docTitle, docDate, logoPosition } = p;
-  const headerOrder = logoPosition === "right" ? "flex-row-reverse" : "flex-row";
-  const textAlign = logoPosition === "right" ? "text-right" : "text-left";
-
   return (
     <article className="rounded-xl border border-slate-200 bg-white p-10 shadow-sm print:rounded-none print:border-0 print:p-0 print:shadow-none">
-      <header className={`flex items-start justify-between gap-6 ${headerOrder}`}>
-        <div className={textAlign}>
-          <Logo shop={shop} className="mb-2 h-12" />
+      <LogoRow shop={shop} position={logoPosition} className="h-12" />
+      <header className="flex items-start justify-between gap-6">
+        <div>
           <h1 className="text-xl font-bold">{shop?.legal_name ?? shop?.name}</h1>
           <p className="text-sm text-steel">{shopAddress(shop)}</p>
           <p className="text-sm text-steel">{[shop?.phone, shop?.email].filter(Boolean).join(" · ")}</p>
           {shop?.hst_number && <p className="text-sm text-steel">HST {shop.hst_number}</p>}
         </div>
-        <div className={logoPosition === "right" ? "text-left" : "text-right"}>
-          <div className="text-2xl font-bold uppercase tracking-wide">{docTitle}</div>
-          <div className="text-sm text-steel">#{order.number}</div>
-          <div className="text-sm text-steel">{date(docDate)}</div>
-          <StatusBadge order={order} />
-        </div>
+        <CustomerVehicle order={order} />
       </header>
 
-      <CustomerVehicle order={order} className="mt-8 grid gap-6 text-sm sm:grid-cols-2" />
-      {order.concern && <p className="mt-6 text-sm"><span className="font-semibold">Concern: </span>{order.concern}</p>}
-      <LabourTable labour={labour} className="mt-8" />
+      <div className="mt-8 flex items-end justify-between gap-6 border-t border-slate-300 pt-4">
+        <div>
+          <div className="text-2xl font-bold uppercase tracking-wide">{docTitle}</div>
+          <StatusBadge order={order} />
+        </div>
+        <div className="text-right text-sm text-steel">#{order.number} · {date(docDate)}</div>
+      </div>
+
+      <ConcernTable concern={order.concern} className="mt-6" />
+      <LabourTable labour={labour} className="mt-6" />
       <PartsTable parts={parts} className="mt-6" />
       {order.notes && <Notes notes={order.notes} className="mt-6" />}
 
@@ -92,7 +99,7 @@ export function ClassicTemplate(p: PrintProps) {
 }
 
 // --- Modern --------------------------------------------------------------------------
-// A coloured header band carries the logo and title; totals get a highlighted box.
+// A coloured header band carries the logo, shop and customer; totals get a highlighted box.
 
 export function ModernTemplate(p: PrintProps) {
   const { shop, order, labour, parts, taxes, isInvoice, docTitle, docDate, logoPosition } = p;
@@ -100,26 +107,30 @@ export function ModernTemplate(p: PrintProps) {
   return (
     <article className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm print:rounded-none print:border-0 print:shadow-none">
       <div className="bg-navy px-10 py-6 text-white print:bg-navy print:text-white">
-        <div className={`flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between`}>
-          <div className={`flex flex-col gap-1 ${justifyFor(logoPosition)}`}>
-            <Logo shop={shop} className="mb-1 h-10 brightness-0 invert" />
+        <LogoRow shop={shop} position={logoPosition} className="h-10 brightness-0 invert" />
+        <div className="flex items-start justify-between gap-6">
+          <div className="flex flex-col gap-1">
             <div className="text-lg font-bold">{shop?.legal_name ?? shop?.name}</div>
             <div className="text-xs text-blueline">{shopAddress(shop)}</div>
             <div className="text-xs text-blueline">{[shop?.phone, shop?.email].filter(Boolean).join(" · ")}</div>
           </div>
-          <div className="text-right">
-            <div className="text-2xl font-extrabold uppercase tracking-wide text-shop">{docTitle}</div>
-            <div className="text-xs text-blueline">#{order.number} · {date(docDate)}</div>
-            <StatusBadge order={order} inverted />
-          </div>
+          <CustomerVehicle order={order} inverted />
         </div>
       </div>
 
       <div className="p-10 pt-8">
-        {shop?.hst_number && <p className="mb-4 text-xs text-steel">HST {shop.hst_number}</p>}
-        <CustomerVehicle order={order} className="grid gap-6 text-sm sm:grid-cols-2" />
-        {order.concern && <p className="mt-6 text-sm"><span className="font-semibold">Concern: </span>{order.concern}</p>}
-        <LabourTable labour={labour} className="mt-8" />
+        <div className="flex items-end justify-between gap-6">
+          <div>
+            <div className="text-2xl font-extrabold uppercase tracking-wide text-shop">{docTitle}</div>
+            <StatusBadge order={order} />
+          </div>
+          <div className="text-right text-xs text-steel">
+            <div>#{order.number} · {date(docDate)}</div>
+            {shop?.hst_number && <div>HST {shop.hst_number}</div>}
+          </div>
+        </div>
+        <ConcernTable concern={order.concern} className="mt-6" />
+        <LabourTable labour={labour} className="mt-6" />
         <PartsTable parts={parts} className="mt-6" />
         {order.notes && <Notes notes={order.notes} className="mt-6" />}
 
@@ -135,34 +146,34 @@ export function ModernTemplate(p: PrintProps) {
 }
 
 // --- Minimal -------------------------------------------------------------------------
-// Centred, quiet, generous whitespace, thin rules instead of boxed tables.
+// Quiet, centred body, generous whitespace, thin rules instead of boxed tables.
 
 export function MinimalTemplate(p: PrintProps) {
   const { shop, order, labour, parts, taxes, isInvoice, docTitle, docDate, logoPosition } = p;
 
   return (
     <article className="rounded-xl border border-slate-200 bg-white p-12 shadow-sm print:rounded-none print:border-0 print:p-0 print:shadow-none">
-      <header className={`flex flex-col gap-2 text-center ${justifyFor(logoPosition)}`}>
-        <Logo shop={shop} className="mb-1 h-10" />
-        <h1 className="text-lg font-semibold tracking-wide">{shop?.legal_name ?? shop?.name}</h1>
-        <p className="text-xs text-steel">{shopAddress(shop)}</p>
-        <p className="text-xs text-steel">{[shop?.phone, shop?.email].filter(Boolean).join(" · ")}</p>
-        {shop?.hst_number && <p className="text-xs text-steel">HST {shop.hst_number}</p>}
-        <div className="mt-4 text-sm font-semibold uppercase tracking-[0.2em] text-steel">{docTitle}</div>
-        <div className="text-xs text-steel">#{order.number} · {date(docDate)}</div>
-        <div className="flex justify-center"><StatusBadge order={order} /></div>
+      <LogoRow shop={shop} position={logoPosition} className="h-10" />
+      <header className="flex items-start justify-between gap-6">
+        <div className="space-y-2">
+          <h1 className="text-lg font-semibold tracking-wide">{shop?.legal_name ?? shop?.name}</h1>
+          <p className="text-xs text-steel">{shopAddress(shop)}</p>
+          <p className="text-xs text-steel">{[shop?.phone, shop?.email].filter(Boolean).join(" · ")}</p>
+          {shop?.hst_number && <p className="text-xs text-steel">HST {shop.hst_number}</p>}
+        </div>
+        <CustomerVehicle order={order} />
       </header>
 
-      <div className="mx-auto mt-10 h-px w-16 bg-slate-200" />
+      <div className="mt-8 text-center">
+        <div className="text-sm font-semibold uppercase tracking-[0.2em] text-steel">{docTitle}</div>
+        <div className="mt-1 text-xs text-steel">#{order.number} · {date(docDate)}</div>
+        <StatusBadge order={order} />
+      </div>
 
-      <CustomerVehicle order={order} className="mx-auto mt-8 grid max-w-xl gap-6 text-sm sm:grid-cols-2" />
-      {order.concern && (
-        <p className="mx-auto mt-6 max-w-xl text-center text-sm">
-          <span className="font-semibold">Concern: </span>{order.concern}
-        </p>
-      )}
+      <div className="mx-auto mt-8 h-px w-16 bg-slate-200" />
 
-      <div className="mx-auto mt-10 max-w-xl">
+      <div className="mx-auto mt-8 max-w-xl">
+        <ConcernTable concern={order.concern} className="mb-6" bare />
         <LabourTable labour={labour} className="" bare />
         <PartsTable parts={parts} className="mt-6" bare />
         {order.notes && <Notes notes={order.notes} className="mt-6" />}
@@ -204,24 +215,45 @@ function StatusBadge({ order, inverted }: { order: Order; inverted?: boolean }) 
   return null;
 }
 
-function CustomerVehicle({ order, className }: { order: Order; className: string }) {
+/** Customer and vehicle, stacked and right-aligned for the top-right corner. */
+function CustomerVehicle({ order, inverted }: { order: Order; inverted?: boolean }) {
+  const muted = inverted ? "text-blueline" : "text-steel";
+  const label = `text-xs font-semibold uppercase tracking-wide ${muted}`;
   return (
-    <section className={className}>
+    <section className="space-y-3 text-right text-sm">
       <div>
-        <div className="text-xs font-semibold uppercase tracking-wide text-steel">Customer</div>
+        <div className={label}>Customer</div>
         <div className="font-medium">{order.customer_name}</div>
-        {order.customer_phone && <div className="text-steel">{order.customer_phone}</div>}
+        {order.customer_phone && <div className={muted}>{order.customer_phone}</div>}
       </div>
       <div>
-        <div className="text-xs font-semibold uppercase tracking-wide text-steel">Vehicle</div>
+        <div className={label}>Vehicle</div>
         <div className="font-medium">{order.vehicle}</div>
-        <div className="text-steel">
+        <div className={muted}>
           {[order.plate && `Plate ${order.plate}`, order.mileage_in != null && `${order.mileage_in.toLocaleString()} km`]
             .filter(Boolean).join(" · ")}
         </div>
-        {order.vin && <div className="font-mono text-xs text-steel">VIN {order.vin}</div>}
+        {order.vin && <div className={`font-mono text-xs ${muted}`}>VIN {order.vin}</div>}
       </div>
     </section>
+  );
+}
+
+function ConcernTable({ concern, className, bare }: { concern: string | null; className: string; bare?: boolean }) {
+  if (!concern) return null;
+  return (
+    <table className={`w-full text-sm ${className}`}>
+      <thead className={`border-b ${bare ? "border-slate-200" : "border-slate-300"} text-left text-xs uppercase tracking-wide text-steel`}>
+        <tr>
+          <th className="py-2">Concern</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td className="whitespace-pre-wrap py-2">{concern}</td>
+        </tr>
+      </tbody>
+    </table>
   );
 }
 

@@ -1,0 +1,107 @@
+/**
+ * The status dropdown: moving a work order back, cancelling late, reopening —
+ * and the stock that has to follow it each way.
+ */
+import { beforeAll, afterAll, describe, expect, test } from "vitest";
+import {
+  app, owner, asTenant, assertAppRoleIsRestricted,
+  createShop, stockOf, closeAll, dropShops, type Shop,
+} from "./helpers";
+import { statusChoices } from "../src/lib/permissions";
+
+type Row = Record<string, any>;
+let shop: Shop;
+
+const as = <T>(fn: Parameters<typeof asTenant<T>>[2]) =>
+  asTenant(app(), { tenantId: shop.tenantId, userId: shop.users.service_advisor }, fn);
+
+const set = (id: string, to: string) =>
+  as((tx) => tx`SELECT grip.set_work_order_status(${id}, ${to}::grip.work_order_status)`);
+
+const get = async (id: string) =>
+  (await owner()<Row[]>`SELECT * FROM grip.work_orders WHERE id = ${id}`)[0];
+
+const line = async (id: string) =>
+  (await owner()<Row[]>`SELECT * FROM grip.work_order_part_lines WHERE work_order_id = ${id}`)[0];
+
+const orderWithParts = async (qty: number) => {
+  const [r] = await as((tx) => tx<Row[]>`
+    SELECT grip.create_work_order(${shop.customerId}, ${shop.vehicleId}, 'Brake noise', NULL) AS id`);
+  await as((tx) => tx`
+    SELECT grip.add_part_to_work_order(${r.id}, ${shop.parts["BP-1234"]}, ${qty},
+                                       ${shop.users.service_advisor}, true)`);
+  return r.id as string;
+};
+
+const stock = async () => {
+  const s = await stockOf(shop.parts["BP-1234"]);
+  return [s.onHand, s.reserved];
+};
+
+beforeAll(async () => {
+  await assertAppRoleIsRestricted();
+  await dropShops("status-shop");
+  shop = await createShop("status-shop", { "BP-1234": 10 });
+  await owner()`
+    INSERT INTO grip.tenant_settings (tenant_id, default_tax_rate_id)
+    VALUES (${shop.tenantId}, ${shop.taxRateId})`;
+});
+
+afterAll(async () => {
+  await dropShops("status-shop");
+  await closeAll();
+});
+
+describe("set_work_order_status", () => {
+  test("paid all the way back to quote, then forward again", async () => {
+    const id = await orderWithParts(2);
+    await set(id, "paid");
+    expect((await get(id)).status).toBe("paid");
+    expect(await stock()).toEqual([8, 0]);
+
+    await set(id, "invoiced");
+    expect((await get(id)).paid_at).toBeNull();
+    expect((await get(id)).invoiced_at).not.toBeNull();
+    expect(await stock()).toEqual([8, 0]);
+
+    await set(id, "quote");
+    const wo = await get(id);
+    expect([wo.status, wo.approved_at, wo.completed_at, wo.invoiced_at]).toEqual(["quote", null, null, null]);
+    expect(await stock()).toEqual([10, 2]);
+    expect((await line(id)).qty_consumed).toBe(0);
+
+    await set(id, "completed");
+    expect(await stock()).toEqual([8, 0]);
+
+    await set(id, "cancelled");
+    expect((await get(id)).status).toBe("cancelled");
+    expect(await stock()).toEqual([10, 0]);
+
+    await set(id, "in_progress");
+    expect((await get(id)).status).toBe("in_progress");
+    expect(await stock()).toEqual([10, 2]);
+
+    await set(id, "cancelled");
+    expect(await stock()).toEqual([10, 0]);
+  });
+
+  test("reopening when the stock has gone elsewhere backorders the shortfall", async () => {
+    const first = await orderWithParts(4);
+    await set(first, "cancelled");
+    const second = await orderWithParts(8);
+    await set(first, "quote");
+    const l = await line(first);
+    expect([l.qty_reserved, l.qty_backordered]).toEqual([2, 2]);
+    expect(await stock()).toEqual([10, 10]);
+    await set(first, "cancelled");
+    await set(second, "cancelled");
+    expect(await stock()).toEqual([10, 0]);
+  });
+
+  test("who is offered what", () => {
+    expect(statusChoices("technician", "completed")).toEqual(["in_progress"]);
+    expect(statusChoices("technician", "paid")).toEqual([]);
+    expect(statusChoices("service_advisor", "paid")).toContain("quote");
+    expect(statusChoices("parts_advisor", "quote")).toEqual([]);
+  });
+});

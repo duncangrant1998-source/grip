@@ -6,7 +6,7 @@ import type { InvoiceLogoPosition, InvoiceTemplate } from "@/lib/admin-queries";
 const TEMPLATES: { value: InvoiceTemplate; label: string; blurb: string }[] = [
   { value: "classic", label: "Classic", blurb: "Plain, businesslike — the Grip default." },
   { value: "modern", label: "Modern", blurb: "Bolder header with a colour accent." },
-  { value: "minimal", label: "Minimal", blurb: "Centred, understated, lots of whitespace." },
+  { value: "minimal", label: "Minimal", blurb: "Understated, centred body, lots of whitespace." },
 ];
 
 const POSITIONS: { value: InvoiceLogoPosition; label: string }[] = [
@@ -89,18 +89,31 @@ function MockDoc({ template, logoPos }: { template: InvoiceTemplate; logoPos: In
   const justify = logoPos === "left" ? "justify-start" : logoPos === "right" ? "justify-end" : "justify-center";
   const logo = <div className="h-3 w-6 rounded-sm bg-slate-300" />;
 
+  // Every layout: logo on its own row, then shop (left) and customer (right).
+  const header = (tone: string) => (
+    <div className="flex items-start justify-between">
+      <div className="space-y-1">
+        <div className={`h-1.5 w-10 rounded ${tone}`} />
+        <div className={`h-1 w-6 rounded ${tone}`} />
+      </div>
+      <div className="flex flex-col items-end space-y-1">
+        <div className={`h-1.5 w-8 rounded ${tone}`} />
+        <div className={`h-1 w-5 rounded ${tone}`} />
+      </div>
+    </div>
+  );
+
   if (template === "modern") {
     return (
       <div className="aspect-[4/3] w-full overflow-hidden rounded border border-slate-200 bg-white p-2">
         <div className="-m-2 mb-2 bg-shop/90 p-2">
-          <div className={`flex ${justify}`}>
+          <div className={`mb-1 flex ${justify}`}>
             <div className="h-3 w-6 rounded-sm bg-white/80" />
           </div>
+          {header("bg-white/50")}
         </div>
         <div className="space-y-1">
-          <div className="h-1 w-3/4 rounded bg-slate-200" />
-          <div className="h-1 w-1/2 rounded bg-slate-200" />
-          <div className="mt-2 h-1 w-full rounded bg-slate-100" />
+          <div className="h-1 w-full rounded bg-slate-100" />
           <div className="h-1 w-full rounded bg-slate-100" />
           <div className="ml-auto h-1.5 w-1/3 rounded bg-shop/40" />
         </div>
@@ -111,13 +124,10 @@ function MockDoc({ template, logoPos }: { template: InvoiceTemplate; logoPos: In
   if (template === "minimal") {
     return (
       <div className="aspect-[4/3] w-full overflow-hidden rounded border border-slate-200 bg-white p-2.5">
-        <div className={`flex ${justify}`}>{logo}</div>
-        <div className="mt-2 flex flex-col items-center space-y-1">
-          <div className="h-1 w-1/2 rounded bg-slate-200" />
-          <div className="h-1 w-1/3 rounded bg-slate-100" />
-        </div>
-        <div className="mt-3 h-px w-full bg-slate-100" />
-        <div className="mt-2 space-y-1">
+        <div className={`mb-1 flex ${justify}`}>{logo}</div>
+        {header("bg-slate-200")}
+        <div className="mx-auto mt-2 h-1 w-1/4 rounded bg-slate-200" />
+        <div className="mx-auto mt-2 w-3/4 space-y-1">
           <div className="h-1 w-full rounded bg-slate-100" />
           <div className="h-1 w-full rounded bg-slate-100" />
         </div>
@@ -127,18 +137,14 @@ function MockDoc({ template, logoPos }: { template: InvoiceTemplate; logoPos: In
 
   return (
     <div className="aspect-[4/3] w-full overflow-hidden rounded border border-slate-200 bg-white p-2.5">
-      <div className="flex items-start justify-between">
-        <div className={logoPos === "left" ? "" : "order-2"}>{logo}</div>
-        <div className="space-y-1 text-right">
-          <div className="h-1.5 w-10 rounded bg-slate-300" />
-          <div className="h-1 w-6 rounded bg-slate-100" />
-        </div>
-      </div>
+      <div className={`mb-1 flex ${justify}`}>{logo}</div>
+      {header("bg-slate-200")}
+      <div className="mt-2 h-px w-full bg-slate-300" />
       <div className="mt-2 space-y-1">
-        <div className="h-1 w-3/4 rounded bg-slate-100" />
-        <div className="h-1 w-1/2 rounded bg-slate-100" />
+        <div className="h-1 w-full rounded bg-slate-100" />
+        <div className="h-1 w-full rounded bg-slate-100" />
       </div>
-      <div className="ml-auto mt-3 h-1.5 w-1/3 rounded bg-slate-200" />
+      <div className="ml-auto mt-2 h-1.5 w-1/3 rounded bg-slate-200" />
     </div>
   );
 }

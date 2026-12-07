@@ -121,6 +121,29 @@ export function canTransition(
   return true;
 }
 
+const ALL_STATUSES: readonly WorkOrderStatus[] =
+  ["quote", "approved", "in_progress", "completed", "invoiced", "paid", "cancelled"];
+
+/**
+ * The statuses the dropdown offers for an order that is currently `from`,
+ * forwards or back. A technician working alone may only move a job between
+ * approved, in progress and completed. Pulling an order back out of invoiced
+ * or paid needs the same permission as invoicing it.
+ */
+export function statusChoices(
+  role: Role,
+  from: WorkOrderStatus,
+  extraRoles: readonly Role[] = [],
+): WorkOrderStatus[] {
+  if (!can(role, "workorders.changeStatus", extraRoles)) return [];
+  const technicianOnly = [role, ...extraRoles]
+    .filter((r) => MATRIX[r].has("workorders.changeStatus"))
+    .every((r) => r === "technician");
+  if (technicianOnly && !["approved", "in_progress", "completed"].includes(from)) return [];
+  if (["invoiced", "paid"].includes(from) && !can(role, "workorders.invoice", extraRoles)) return [];
+  return ALL_STATUSES.filter((to) => to !== from && canTransition(role, to, extraRoles));
+}
+
 const DEPARTMENTS: Record<Role, readonly Department[]> = {
   shop_admin: ["service", "parts", "admin"],
   service_advisor: ["service"],
