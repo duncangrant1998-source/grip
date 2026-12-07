@@ -170,7 +170,9 @@ export async function getOrder(session: Session, id: string) {
              ${showCost ? tx`pl.unit_cost,` : tx``}
              pl.qty_reserved, pl.qty_consumed, pl.qty_backordered, pl.is_taxable, pl.is_warranty,
              pl.pricing_tier_id, p.manufacturer_warranty_text, pl.show_manufacturer_warranty,
-             pl.price_is_manual,
+             -- Read through to_jsonb so this query works whether or not migration
+             -- 0031 (which adds the column) has reached this database yet.
+             coalesce((to_jsonb(pl) ->> 'price_is_manual')::boolean, false) AS price_is_manual,
              u.full_name AS added_by, pl.added_by_user_id AS added_by_id,
              eu.full_name AS edited_by, pl.edited_by_user_id AS edited_by_id, pl.edited_at,
              pl.created_at

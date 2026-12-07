@@ -203,7 +203,19 @@ export async function setPartLinePrice(_prev: ActionState, form: FormData): Prom
     if (!(await canSeeOrder(session, p.work_order_id))) {
       throw Object.assign(new Error("Work order not found."), { code: "P0001" });
     }
-    await inShop(session, (tx) => tx`SELECT grip.set_part_line_price(${p.line_id}, ${p.unit_price})`);
+    try {
+      await inShop(session, (tx) => tx`SELECT grip.set_part_line_price(${p.line_id}, ${p.unit_price})`);
+    } catch (err) {
+      // 42883 = function doesn't exist: this database hasn't had migration
+      // 0031 applied yet. Say so plainly instead of a generic failure.
+      if ((err as { code?: string }).code === "42883") {
+        throw Object.assign(
+          new Error("Price editing needs a one-time database update (migration 0031) before it can save."),
+          { code: "P0001" },
+        );
+      }
+      throw err;
+    }
     refresh(p.work_order_id);
   });
 }
