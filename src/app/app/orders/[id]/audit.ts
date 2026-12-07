@@ -14,6 +14,8 @@ export function describeAudit(action: string, diff: Diff): string {
       return `added labour: ${str(d.description)} (${Number(d.hours).toFixed(2)} h)`;
     case "labour.edited":
       return `edited labour: ${str(d.description)}`;
+    case "part.price_edited":
+      return `changed the price of ${str(d.description)} from $${Number(d.from).toFixed(2)} to $${Number(d.to).toFixed(2)} each`;
     case "part.tax_changed":
       return `${d.taxable ? "turned tax on for" : "turned tax off for"} ${str(d.description)}`;
     case "work_order.notes_edited":

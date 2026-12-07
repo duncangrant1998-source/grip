@@ -28,9 +28,13 @@ import { CustomerPanel } from "./CustomerPanel";
 import { ClientMessagingPanel } from "./ClientMessagingPanel";
 import { AddLabourForm, LabourRow } from "./LabourEditor";
 import { CheckinPhotos } from "./CheckinPhotos";
+import { PartPriceCells } from "./PartPriceCells";
 import { PartWarrantyForm } from "./PartWarrantyForm";
 
 export const dynamic = "force-dynamic";
+
+/** Dropdown value standing for "price typed by hand" — never sent as a tier. */
+const CUSTOM_PRICE = "__custom";
 
 const NEXT_STEP: Record<string, { to: WorkOrderStatus; label: string } | undefined> = {
   quote: { to: "approved", label: "Approve quote" },
@@ -316,8 +320,10 @@ export default async function WorkOrderPage({
                         action={setPartLinePricingTier}
                         fields={{ work_order_id: order.id, line_id: p.id }}
                         fieldName="pricing_tier_id"
-                        value={p.pricing_tier_id ?? ""}
-                        options={tierOptions}
+                        value={p.price_is_manual ? CUSTOM_PRICE : (p.pricing_tier_id ?? "")}
+                        options={p.price_is_manual
+                          ? [{ value: CUSTOM_PRICE, label: "Custom price", disabled: true }, ...tierOptions]
+                          : tierOptions}
                         label="CP pricing tier"
                       />
                     )}
@@ -336,11 +342,11 @@ export default async function WorkOrderPage({
                     {p.qty_backordered > 0 && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">backordered {p.qty_backordered}</span>}
                   </div>
                 </td>
-                <td className="px-3 py-3 text-right tabular-nums text-steel">{money(p.unit_price)}</td>
-                {showCost && <td className="px-3 py-3 text-right tabular-nums text-steel">{money(p.unit_cost)}</td>}
-                <td className="px-3 py-3 text-right font-medium tabular-nums">
-                  {p.is_warranty ? money(0) : money(p.qty * Number(p.unit_price))}
-                </td>
+                <PartPriceCells
+                  orderId={order.id} lineId={p.id} qty={p.qty} unitPrice={p.unit_price}
+                  unitCost={p.unit_cost} showCost={showCost} isWarranty={p.is_warranty}
+                  editable={mayPart}
+                />
                 <td className="px-5 py-3 text-xs text-steel">
                   {p.edited_by_id && p.edited_by_id !== p.added_by_id
                     ? <>Edited by {p.edited_by}<div>{dateTime(p.edited_at ?? p.created_at)}</div></>

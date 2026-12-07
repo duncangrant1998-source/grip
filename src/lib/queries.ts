@@ -106,7 +106,7 @@ export type PartLine = {
   unit_price: string; unit_cost?: string; qty_reserved: number; qty_consumed: number;
   qty_backordered: number; is_taxable: boolean; is_warranty: boolean;
   pricing_tier_id: string | null; manufacturer_warranty_text: string | null;
-  show_manufacturer_warranty: boolean;
+  show_manufacturer_warranty: boolean; price_is_manual: boolean;
   added_by: string | null; created_at: Date;
   added_by_id: string | null; edited_by: string | null; edited_by_id: string | null;
   edited_at: Date | null;
@@ -170,6 +170,7 @@ export async function getOrder(session: Session, id: string) {
              ${showCost ? tx`pl.unit_cost,` : tx``}
              pl.qty_reserved, pl.qty_consumed, pl.qty_backordered, pl.is_taxable, pl.is_warranty,
              pl.pricing_tier_id, p.manufacturer_warranty_text, pl.show_manufacturer_warranty,
+             pl.price_is_manual,
              u.full_name AS added_by, pl.added_by_user_id AS added_by_id,
              eu.full_name AS edited_by, pl.edited_by_user_id AS edited_by_id, pl.edited_at,
              pl.created_at

@@ -31,13 +31,20 @@ type Fields = {
 const num = (s: string) => Number(s.replace(/,/g, "").trim());
 const money2 = (n: number) => (Number.isFinite(n) ? n.toFixed(2) : "");
 const hrs = (s: string) => String(Number(s));          // "2.40" -> "2.4"
+/**
+ * A rate to up to 4 decimals (never fewer than 2), so a typed total divides
+ * back out exactly: 2.4 h at $400 is 166.6667, which multiplies back to
+ * $400.00 — a 2-decimal rate (166.67) would come back as $400.01.
+ */
+const rate4 = (n: number) =>
+  Number.isFinite(n) ? n.toFixed(4).replace(/(\.\d{2}\d*?)0+$/, "$1") : "";
 
 function initial(l: LabourLineData): Fields {
   return {
     description: l.description,
     hours: hrs(l.billed_hours),
     actual: hrs(l.actual_hours),
-    rate: money2(Number(l.rate)),
+    rate: rate4(Number(l.rate)),
     amount: money2(Number(l.billed_hours) * Number(l.rate)),
     mode: l.billing_mode,
     taxable: l.is_taxable,
@@ -77,7 +84,8 @@ export function LabourRow({
     setF((cur) => ({ ...cur, ...patch }));
   };
 
-  // Hours and rate drive the amount; the amount, edited directly, drives the rate.
+  // Hours and rate drive the amount; the amount, edited directly, drives the
+  // rate — billed hours never move when the amount is typed.
   const onHours = (v: string) => {
     const hours = num(v);
     set({
@@ -91,7 +99,7 @@ export function LabourRow({
     const hours = num(f.hours);
     // With no hours there is nothing to divide by; keep what was typed and let
     // the save explain.
-    set({ amount: v, rate: hours > 0 ? money2(num(v) / hours) : f.rate });
+    set({ amount: v, rate: hours > 0 ? rate4(num(v) / hours) : f.rate });
   };
   const onMode = (mode: Mode) => {
     const next = { ...f, mode, actual: mode === "straight_time" ? f.hours : f.actual };

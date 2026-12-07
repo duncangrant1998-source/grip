@@ -16,7 +16,7 @@ export function LineSelect({
   fields: Record<string, string>;
   fieldName: string;
   value: string;
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; disabled?: boolean }[];
   disabled?: boolean;
   label: string;
 }) {
@@ -48,7 +48,7 @@ export function LineSelect({
         aria-label={label} className={`${input} px-1.5 py-0.5 text-xs`}
       >
         <option value="">Catalog price</option>
-        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        {options.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
       </select>
       {error && <span role="alert" className="text-red-700">{error}</span>}
     </span>

@@ -188,6 +188,26 @@ export async function setPartLinePricingTier(_prev: ActionState, form: FormData)
   });
 }
 
+/**
+ * A part line's price, typed straight onto the line — the parts equivalent of
+ * editing a labour charge. The price box and the amount box both land here:
+ * an edited amount arrives already divided by the qty.
+ */
+export async function setPartLinePrice(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({ work_order_id: uuid, line_id: uuid, unit_price: num(1_000_000) })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const p = parsed.data;
+
+  return runAction("workorders.addPart", async (session) => {
+    if (!(await canSeeOrder(session, p.work_order_id))) {
+      throw Object.assign(new Error("Work order not found."), { code: "P0001" });
+    }
+    await inShop(session, (tx) => tx`SELECT grip.set_part_line_price(${p.line_id}, ${p.unit_price})`);
+    refresh(p.work_order_id);
+  });
+}
+
 /** Whether the part's manufacturer/supplier warranty text prints on this line's invoice. */
 export async function setPartLineManufacturerWarranty(_prev: ActionState, form: FormData): Promise<ActionState> {
   const parsed = z.object({ work_order_id: uuid, line_id: uuid, show: checked })
