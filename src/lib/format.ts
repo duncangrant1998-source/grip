@@ -41,7 +41,7 @@ export function bpsToPercent(bps: number): string {
 export const STATUS_LABELS: Record<string, string> = {
   quote: "Quote",
   approved: "Approved",
-  in_progress: "In progress",
+  in_progress: "In Progress",
   completed: "Completed",
   invoiced: "Invoiced",
   paid: "Paid",

@@ -35,12 +35,15 @@ export const dynamic = "force-dynamic";
 /** Dropdown value standing for "price typed by hand" — never sent as a tier. */
 const CUSTOM_PRICE = "__custom";
 
+/** One size for every box in the header's action row. */
+const actionBox = "h-10 w-44 !text-sm";
+
 const NEXT_STEP: Record<string, { to: WorkOrderStatus; label: string } | undefined> = {
-  quote: { to: "approved", label: "Approve quote" },
-  approved: { to: "in_progress", label: "Start work" },
-  in_progress: { to: "completed", label: "Complete job" },
-  completed: { to: "invoiced", label: "Create invoice" },
-  invoiced: { to: "paid", label: "Mark paid" },
+  quote: { to: "approved", label: "Approve Quote" },
+  approved: { to: "in_progress", label: "Start Work" },
+  in_progress: { to: "completed", label: "Complete Job" },
+  completed: { to: "invoiced", label: "Create Invoice" },
+  invoiced: { to: "paid", label: "Mark Paid" },
 };
 
 export default async function WorkOrderPage({
@@ -166,33 +169,33 @@ export default async function WorkOrderPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Link href={`/app/orders/${order.id}/print`} className={btnGhost}>
-            {["invoiced", "paid"].includes(order.status) ? "View invoice" : "View / print quote"}
+          <Link href={`/app/orders/${order.id}/print`} className={`${btnGhost} ${actionBox} flex items-center justify-center`}>
+            {["invoiced", "paid"].includes(order.status) ? "View Invoice" : "View / Print Quote"}
           </Link>
           {mayCancel && (
             <ActionForm action={transition}>
               <input type="hidden" name="work_order_id" value={order.id} />
               <input type="hidden" name="to" value="cancelled" />
-              <button className={btnDanger}>Cancel order</button>
+              <button className={`${btnDanger} ${actionBox}`}>Cancel Order</button>
             </ActionForm>
           )}
           {choices.length > 0 && (
             <ActionForm key={order.status} action={changeStatus} className="flex flex-wrap items-center gap-2">
               <input type="hidden" name="work_order_id" value={order.id} />
-              <select name="to" defaultValue="" required aria-label="Change status" className={input}>
-                <option value="" disabled>Change status…</option>
+              <select name="to" defaultValue="" required aria-label="Change Status" className={`${input} ${actionBox}`}>
+                <option value="" disabled>Change Status…</option>
                 {choices.map((c) => (
                   <option key={c} value={c}>{STATUS_LABELS[c]}</option>
                 ))}
               </select>
-              <button className={btnGhost}>Update</button>
+              <button className={`${btnGhost} ${actionBox}`}>Update</button>
             </ActionForm>
           )}
           {mayAdvance && next && (
             <ActionForm action={transition}>
               <input type="hidden" name="work_order_id" value={order.id} />
               <input type="hidden" name="to" value={next.to} />
-              <button className={btn}>{next.label}</button>
+              <button className={`${btn} ${actionBox}`}>{next.label}</button>
             </ActionForm>
           )}
         </div>
