@@ -49,4 +49,53 @@ describe("app connection that could bypass row-level security", () => {
     );
     expect([signedOut.role, signedIn.role]).toEqual(["grip_app", "grip_app"]);
   });
+
+  it("gives every login in a shop that shop's records, and no other shop's", async () => {
+    // Add a few more logins to each shop, beyond the one per role that is seeded.
+    for (const shop of shops) {
+      for (const n of [1, 2, 3]) {
+        await owner()`
+          INSERT INTO grip.users (tenant_id, email, password_hash, full_name, role)
+          VALUES (${shop.id}, ${`extra${n}-${shop.id}@example.test`}, 'x', 'Extra Login', 'service_advisor')`;
+      }
+    }
+    try {
+      const tables = await owner()<{ table_name: string }[]>`
+        SELECT c.relname AS table_name
+        FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id'
+        WHERE c.relnamespace = 'grip'::regnamespace AND c.relkind = 'r'
+          AND has_table_privilege('grip_app', c.oid, 'SELECT')`;
+      expect(tables.length).toBeGreaterThan(20);
+
+      for (const shop of shops) {
+        const users = await owner()<{ id: string }[]>`
+          SELECT id FROM grip.users WHERE tenant_id = ${shop.id}`;
+        expect(users.length).toBeGreaterThanOrEqual(7);
+
+        const views = new Set<string>();
+        for (const user of users) {
+          const view = await withTenant(
+            { tenantId: shop.id, userId: user.id, isPlatformAdmin: false },
+            async (tx) => {
+              const counts: string[] = [];
+              for (const { table_name } of tables) {
+                const [row] = await tx<{ n: number; foreign_rows: number }[]>`
+                  SELECT count(*)::int AS n,
+                         count(*) FILTER (WHERE tenant_id <> ${shop.id})::int AS foreign_rows
+                  FROM grip.${tx(table_name)}`;
+                expect(row.foreign_rows, table_name).toBe(0);
+                // Direct messages are private to their two people by design.
+                if (!table_name.startsWith("message")) counts.push(`${table_name}:${row.n}`);
+              }
+              return counts.join();
+            },
+          );
+          views.add(view);
+        }
+        expect(views.size).toBe(1); // every coworker sees the same shop records
+      }
+    } finally {
+      await owner()`DELETE FROM grip.users WHERE email LIKE 'extra%@example.test'`;
+    }
+  });
 });
