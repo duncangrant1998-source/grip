@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { listTechnicians } from "@/lib/queries";
-import { getAppointment, listBays } from "@/lib/schedule-queries";
-import { formatDuration, formatLong, formatMinutes } from "@/lib/dates";
+import { getAppointment, getScheduleContext, listBays } from "@/lib/schedule-queries";
+import { bookingLength, bookingWhen } from "@/lib/booking";
 import { dateTime } from "@/lib/format";
 import { ActionForm } from "@/components/ActionForm";
 import { LiveRefresh } from "@/components/LiveRefresh";
@@ -41,6 +41,8 @@ export default async function AppointmentPage({ params }: { params: Promise<{ id
   const mayConvert = can(session.role, "workorders.create", session.extraRoles) && !appt.work_order_id &&
     ["scheduled", "confirmed", "arrived", "in_progress"].includes(appt.status);
 
+  const ctx = await getScheduleContext(session);
+  const held = bookingLength(appt.local_date, appt.start_min, { date: appt.end_date, min: appt.end_min }, ctx);
   const [bays, techs] = mayChange
     ? await Promise.all([listBays(session), listTechnicians(session)])
     : [[], []];
@@ -90,8 +92,12 @@ export default async function AppointmentPage({ params }: { params: Promise<{ id
       <section className={`${card} grid gap-4 p-5 text-sm sm:grid-cols-3`}>
         <div>
           <div className="text-xs text-steel">When</div>
-          <div className="font-semibold">{formatLong(appt.local_date)}</div>
-          <div>{formatMinutes(appt.start_min)} – {formatMinutes(appt.end_min)} <span className="text-steel">({formatDuration(appt.minutes)})</span></div>
+          <div className="font-semibold">
+            {bookingWhen(appt.local_date, appt.start_min, { date: appt.end_date, min: appt.end_min })}
+          </div>
+          <div className="text-steel">
+            {held.length} {held.length === 1 ? held.unit.slice(0, -1) : held.unit} booked
+          </div>
         </div>
         <div>
           <div className="text-xs text-steel">Bay</div>
@@ -125,7 +131,7 @@ export default async function AppointmentPage({ params }: { params: Promise<{ id
             <input type="hidden" name="id" value={appt.id} />
             <AppointmentFields
               defaults={{
-                date: appt.local_date, time: appt.start_time, minutes: appt.minutes,
+                date: appt.local_date, time: appt.start_time, length: held.length, unit: held.unit,
                 bay_id: appt.bay_id, tech_id: appt.tech_id, concern: appt.concern,
               }}
               bays={bays} techs={techs}

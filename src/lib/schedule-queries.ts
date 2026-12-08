@@ -45,6 +45,9 @@ export type CalendarItem = {
   local_date: string;
   start_min: number;
   minutes: number;
+  /** When it comes off the calendar, which may be days later. */
+  end_date: string;
+  end_min: number;
   status: string;
   bay_id: string | null;
   bay_name: string | null;
@@ -57,7 +60,7 @@ export type CalendarItem = {
   work_order_number: number | null;
 };
 
-/** Appointments whose local start date is in [from, to). Cancelled and no-shows are left off the grid. */
+/** Appointments that are on the calendar at any point in [from, to). Cancelled and no-shows are left off the grid. */
 export function listCalendar(session: Session, from: string, to: string) {
   const isTech = session.role === "technician";
   return inShop(session, (tx) => tx<CalendarItem[]>`
@@ -67,6 +70,9 @@ export function listCalendar(session: Session, from: string, to: string) {
            (extract(hour FROM a.starts_at AT TIME ZONE tz.z) * 60
             + extract(minute FROM a.starts_at AT TIME ZONE tz.z))::int AS start_min,
            a.estimated_minutes AS minutes, a.status,
+           to_char(a.ends_at AT TIME ZONE tz.z, 'YYYY-MM-DD') AS end_date,
+           (extract(hour FROM a.ends_at AT TIME ZONE tz.z) * 60
+            + extract(minute FROM a.ends_at AT TIME ZONE tz.z))::int AS end_min,
            a.bay_id, b.name AS bay_name, a.assigned_tech_id AS tech_id, e.full_name AS tech_name,
            c.display_name AS customer_name,
            trim(concat_ws(' ', v.year::text, v.make, v.model, v.trim)) AS vehicle,
@@ -79,7 +85,7 @@ export function listCalendar(session: Session, from: string, to: string) {
     LEFT JOIN grip.employees e ON e.id = a.assigned_tech_id
     LEFT JOIN grip.work_orders w ON w.appointment_id = a.id
     WHERE a.status NOT IN ('cancelled', 'no_show')
-      AND a.starts_at >= (${from}::text::date)::timestamp AT TIME ZONE tz.z
+      AND a.ends_at   >  (${from}::text::date)::timestamp AT TIME ZONE tz.z
       AND a.starts_at <  (${to}::text::date)::timestamp   AT TIME ZONE tz.z
       ${isTech
         ? tx`AND a.assigned_tech_id IN (SELECT id FROM grip.employees WHERE user_id = ${session.userId})`
@@ -94,7 +100,6 @@ export type AppointmentDetail = CalendarItem & {
   vin: string | null;
   plate: string | null;
   start_time: string;   // HH24:MI at the shop
-  end_min: number;
   created_by_name: string | null;
 };
 
@@ -109,8 +114,9 @@ export async function getAppointment(session: Session, id: string) {
              (extract(hour FROM a.starts_at AT TIME ZONE tz.z) * 60
               + extract(minute FROM a.starts_at AT TIME ZONE tz.z))::int AS start_min,
              a.estimated_minutes AS minutes,
-             (extract(hour FROM a.starts_at AT TIME ZONE tz.z) * 60
-              + extract(minute FROM a.starts_at AT TIME ZONE tz.z))::int + a.estimated_minutes AS end_min,
+             to_char(a.ends_at AT TIME ZONE tz.z, 'YYYY-MM-DD') AS end_date,
+             (extract(hour FROM a.ends_at AT TIME ZONE tz.z) * 60
+              + extract(minute FROM a.ends_at AT TIME ZONE tz.z))::int AS end_min,
              a.status, a.bay_id, b.name AS bay_name,
              a.assigned_tech_id AS tech_id, e.full_name AS tech_name,
              c.id AS customer_id, c.display_name AS customer_name, c.phone AS customer_phone,
@@ -153,7 +159,7 @@ export async function countToday(session: Session): Promise<number> {
     SELECT count(*) AS n
     FROM grip.appointments a CROSS JOIN d
     WHERE a.status NOT IN ('cancelled', 'no_show')
-      AND a.starts_at >= d.local_start AT TIME ZONE d.z
+      AND a.ends_at   >  d.local_start AT TIME ZONE d.z
       AND a.starts_at <  (d.local_start + interval '1 day') AT TIME ZONE d.z
       ${isTech
         ? tx`AND a.assigned_tech_id IN (SELECT id FROM grip.employees WHERE user_id = ${session.userId})`

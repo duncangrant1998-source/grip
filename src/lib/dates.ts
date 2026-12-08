@@ -91,3 +91,9 @@ export function toTimeInput(min: number): string {
 }
 
 export const formatMonthYear = fmt({ month: "long", year: "numeric" });
+
+/** "13:30" → 810. Null for anything that isn't a time of day. */
+export function parseTimeToMinutes(time: string): number | null {
+  const m = /^([01]\d|2[0-3]):([0-5]\d)/.exec(time);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}

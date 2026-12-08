@@ -19,11 +19,14 @@ export function ActionForm({
   children,
   className,
   keepAfterSuccess = false,
+  id,
 }: {
   action: Action;
   children: React.ReactNode;
   className?: string;
   keepAfterSuccess?: boolean;
+  /** Lets a button elsewhere on the page submit this form. */
+  id?: string;
 }) {
   const [state, dispatch, pending] = useActionState(action, {} as ActionState);
   const ref = useRef<HTMLFormElement>(null);
@@ -32,9 +35,15 @@ export function ActionForm({
     if (state.ok && !keepAfterSuccess) ref.current?.reset();
   }, [state.ok, state.nonce, keepAfterSuccess]);
 
+  // With the button elsewhere on the page, the error may be scrolled out of sight.
+  useEffect(() => {
+    if (id && state.error) ref.current?.querySelector('[role="alert"]')?.scrollIntoView({ block: "center" });
+  }, [id, state]);
+
   return (
     <form
       ref={ref}
+      id={id}
       onSubmit={(e) => {
         e.preventDefault();
         if (pending) return;

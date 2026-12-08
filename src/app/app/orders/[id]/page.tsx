@@ -9,7 +9,8 @@ import {
   EXEMPT_REASON_LABELS, MODE_LABELS, bpsToPercent, dateTime, isDetailsEditable, isEditable,
   isLabourEditable, money, STATUS_LABELS } from "@/lib/format";
 import { ActionForm } from "@/components/ActionForm";
-import { formatDuration, formatLong, formatMinutes } from "@/lib/dates";
+import { formatDuration } from "@/lib/dates";
+import { bookingWhen } from "@/lib/booking";
 import { getAppointment } from "@/lib/schedule-queries";
 import { TaxToggle } from "@/components/TaxToggle";
 import { LineToggle } from "@/components/LineToggle";
@@ -216,7 +217,7 @@ export default async function WorkOrderPage({
         <p className={`${card} px-5 py-3 text-sm`}>
           <span className="text-steel">Appointment: </span>
           <Link href={`/app/schedule/${slot.id}`} className="font-semibold hover:underline">
-            {formatLong(slot.local_date)}, {formatMinutes(slot.start_min)} – {formatMinutes(slot.end_min)}
+            {bookingWhen(slot.local_date, slot.start_min, { date: slot.end_date, min: slot.end_min })}
           </Link>
           <span className="text-steel">
             {slot.bay_name && ` · ${slot.bay_name}`}{slot.tech_name && ` · ${slot.tech_name}`}

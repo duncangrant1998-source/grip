@@ -70,6 +70,7 @@ export function TimeGrid({
   openHour,
   closeHour,
   slotHref,
+  onSlot,
   nowMin,
   nowCols,
   embedded = false,
@@ -79,10 +80,12 @@ export function TimeGrid({
   openHour: number;
   closeHour: number;
   slotHref?: (colKey: string, minute: number) => string;
+  /** Instead of slotHref: handle the click here, staying on the page. */
+  onSlot?: (colKey: string, minute: number) => void;
   /** Minutes since midnight, to draw a "now" line in the columns listed in nowCols. */
   nowMin?: number;
   nowCols?: string[];
-  /** Slot clicks replace the page without scrolling; bookings open in a new tab. */
+  /** Beside a booking form: bookings open in a new tab. */
   embedded?: boolean;
 }) {
   const startMin = openHour * 60;
@@ -134,10 +137,16 @@ export function TimeGrid({
                   const whole = m % 60 === 0;
                   const cls = `block ${whole ? "border-t border-slate-200" : "border-t border-dashed border-slate-100"}`;
                   const style = { height: (SLOT_MIN / 60) * HOUR_PX };
+                  const name = `Book ${col.label} at ${formatMinutes(m)}`;
+                  if (onSlot) {
+                    return (
+                      <button key={m} type="button" onClick={() => onSlot(col.key, m)} aria-label={name}
+                        className={`${cls} w-full hover:bg-orange-50/60`} style={style} />
+                    );
+                  }
                   return slotHref ? (
-                    <Link key={m} href={slotHref(col.key, m)} replace={embedded} scroll={!embedded}
-                      className={`${cls} hover:bg-orange-50/60`} style={style}
-                      aria-label={`Book ${col.label} at ${formatMinutes(m)}`} />
+                    <Link key={m} href={slotHref(col.key, m)} className={`${cls} hover:bg-orange-50/60`} style={style}
+                      aria-label={name} />
                   ) : (
                     <div key={m} className={cls} style={style} />
                   );

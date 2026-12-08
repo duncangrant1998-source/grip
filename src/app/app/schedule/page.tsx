@@ -11,6 +11,7 @@ import { LiveRefresh } from "@/components/LiveRefresh";
 import { SectionShell } from "@/components/SectionShell";
 import { ServiceNav } from "@/components/ServiceNav";
 import { btn, btnGhost } from "@/components/ui";
+import { BayFilter } from "./BayFilter";
 import { CalendarBoard, calendarHours, calendarRange, calendarViewName } from "./CalendarBoard";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +19,7 @@ export const dynamic = "force-dynamic";
 export default async function SchedulePage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; date?: string }>;
+  searchParams: Promise<{ view?: string; date?: string; bay?: string }>;
 }) {
   const session = await requireSession();
   if (!can(session.role, "appointments.view", session.extraRoles)) redirect("/app?denied=the schedule");
@@ -42,7 +43,9 @@ export default async function SchedulePage({
   const { openHour, closeHour } = calendarHours(ctx, items);
   const move = (n: number) =>
     view === "month" ? addMonths(date, n) : addDays(date, n * (view === "week" ? 7 : 1));
-  const nav = (d: string, v = view) => `/app/schedule?view=${v}&date=${d}`;
+  const bayId = bays.find((b) => b.id === sp.bay)?.id;
+  const nav = (d: string, v = view, bay = bayId) =>
+    `/app/schedule?view=${v}&date=${d}${bay ? `&bay=${bay}` : ""}`;
   const heading = view === "month"
     ? formatMonthYear(monthStart)
     : view === "week"
@@ -79,7 +82,10 @@ export default async function SchedulePage({
         </div>
       </div>
 
+      <BayFilter bays={bays} selected={bayId} href={(b) => nav(date, view, b ?? "")} />
+
       <CalendarBoard
+        bayId={bayId} dayHref={(d) => nav(d, "day")}
         view={view} date={date} ctx={ctx} items={items} bays={bays} canEdit={canEdit}
         slotHref={canEdit
           ? (d, time, bay) =>

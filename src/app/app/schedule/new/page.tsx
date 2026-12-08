@@ -114,7 +114,7 @@ export default async function NewAppointmentPage({
             <AppointmentFields
               defaults={{
                 date, time, bay_id: bay, tech_id: sp.tech, concern: sp.concern,
-                minutes: Number(sp.minutes) || undefined,
+                length: Number(sp.minutes) ? Number(sp.minutes) / 60 : undefined,
               }}
               bays={bays}
               techs={techs}

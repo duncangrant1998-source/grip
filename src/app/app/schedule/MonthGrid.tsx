@@ -74,8 +74,8 @@ export function MonthGrid({
                 {list.slice(0, SHOWN).map((i) => (
                   <Link
                     key={i.id}
-                    href={`/app/schedule/${i.id}`}
-                    target={embedded ? "_blank" : undefined}
+                    href={i.id === "this-job" ? dayHref(d) : `/app/schedule/${i.id}`}
+                    target={embedded && i.id !== "this-job" ? "_blank" : undefined}
                     className={`block truncate rounded border px-1.5 py-0.5 text-[11px] leading-tight hover:brightness-95 ${STATUS_STYLE[i.status] ?? STATUS_STYLE.scheduled}`}
                     title={`${formatMinutes(i.start_min)} · ${i.customer_name} · ${i.vehicle}`}
                   >

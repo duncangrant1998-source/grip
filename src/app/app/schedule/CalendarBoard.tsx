@@ -3,6 +3,7 @@ import {
   toTimeInput, weekDays,
 } from "@/lib/dates";
 import type { Bay, CalendarItem, ScheduleContext } from "@/lib/schedule-queries";
+import { bookingDays } from "@/lib/booking";
 import { MonthGrid } from "./MonthGrid";
 import { TimeGrid, type GridColumn, type GridItem } from "./TimeGrid";
 
@@ -38,7 +39,8 @@ export function calendarHours(ctx: ScheduleContext, items: CalendarItem[]) {
 }
 
 export function CalendarBoard({
-  view, date, ctx, items, bays, canEdit, slotHref, dayHref, embedded = false, highlightId,
+  view, date, ctx, items: bookings, bays: allBays, canEdit, slotHref, onSlot, dayHref, embedded = false,
+  highlightId, bayId,
 }: {
   view: CalendarViewName;
   date: string;
@@ -46,19 +48,28 @@ export function CalendarBoard({
   items: CalendarItem[];
   bays: Bay[];
   canEdit: boolean;
-  /** Where an empty slot leads. `bay` is only given by the day view; "none" means No bay. */
+  /** Where an empty slot leads. `bay` is the column or filtered bay; "none" means No bay. */
   slotHref?: (date: string, time: string, bay?: string) => string;
+  /** Instead of slotHref: handle the click here, staying on the page. */
+  onSlot?: (date: string, time: string, bay?: string) => void;
   dayHref?: (date: string) => string;
+  /** Show only this bay. */
+  bayId?: string;
   /** Sitting beside a form: stay on the page, and open bookings in a new tab. */
   embedded?: boolean;
   highlightId?: string;
 }) {
   const { from, to } = calendarRange(view, date);
+  const bays = bayId ? allBays.filter((b) => b.id === bayId) : allBays;
+  const items = bookingDays(
+    bayId ? bookings.filter((i) => i.bay_id === bayId) : bookings, from, to, ctx,
+  );
   const { openHour, closeHour } = calendarHours(ctx, items);
 
   let columns: GridColumn[] = [];
   let gridItems: GridItem[] = [];
   let gridSlot: ((col: string, minute: number) => string) | undefined;
+  let gridClick: ((col: string, minute: number) => void) | undefined;
   let nowCols: string[] = [];
 
   if (view === "month") {
@@ -76,7 +87,7 @@ export function CalendarBoard({
         columns.push({ key: i.bay_id, label: i.bay_name ?? "Bay", sub: "retired" });
       }
     }
-    columns.push({ key: "none", label: "No bay", sub: "unassigned" });
+    if (!bayId) columns.push({ key: "none", label: "No bay", sub: "unassigned" });
 
     gridItems = items.map((i) => ({
       id: i.id,
@@ -91,6 +102,7 @@ export function CalendarBoard({
       href: `/app/schedule/${i.id}`,
     }));
     gridSlot = slotHref && ((col, minute) => slotHref(date, toTimeInput(minute), col));
+    gridClick = onSlot && ((col, minute) => onSlot(date, toTimeInput(minute), col));
     nowCols = date === ctx.today ? columns.map((c) => c.key) : [];
   } else {
     const days = weekDays(date);
@@ -111,7 +123,8 @@ export function CalendarBoard({
       current: i.id === highlightId,
       href: `/app/schedule/${i.id}`,
     }));
-    gridSlot = slotHref && ((col, minute) => slotHref(col, toTimeInput(minute)));
+    gridSlot = slotHref && ((col, minute) => slotHref(col, toTimeInput(minute), bayId));
+    gridClick = onSlot && ((col, minute) => onSlot(col, toTimeInput(minute), bayId));
     nowCols = [ctx.today];
   }
 
@@ -136,6 +149,7 @@ export function CalendarBoard({
       openHour={openHour}
       closeHour={closeHour}
       slotHref={gridSlot}
+      onSlot={gridClick}
       nowMin={ctx.now_min}
       nowCols={nowCols}
       embedded={embedded}
