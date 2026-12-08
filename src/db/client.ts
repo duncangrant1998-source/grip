@@ -3,9 +3,9 @@ import postgres from "postgres";
 /**
  * Two connections, two different Postgres roles.
  *
- *  - `appSql`   connects as `grip_app`: NOBYPASSRLS, owns no tables. Every
- *               request path uses this. If a policy would hide a row, it is
- *               hidden — there is no query that gets around it.
+ *  - `appSql`   serves requests. Every transaction on it runs as `grip_app`
+ *               (NOBYPASSRLS, owns no tables), so if a policy would hide a row,
+ *               it is hidden. Only use it through the two helpers below.
  *  - `ownerSql` connects as the owning role, which DOES bypass RLS. Migrations,
  *               seeds and test fixtures only. Never reachable from a request.
  */
@@ -52,6 +52,18 @@ export type TenantContext = {
 };
 
 /**
+ * Every request transaction switches to the restricted role before it reads or
+ * writes anything. DATABASE_URL is supposed to sign in as that role already,
+ * but the hosted one comes from the database integration and signs in as the
+ * owner, which skips row-level security: every shop saw every shop's rows.
+ * Switching here means isolation does not depend on how the URL is configured,
+ * and a role that is not allowed to switch gets an error instead of the data.
+ * `true` makes it last for this transaction only, like SET LOCAL ROLE.
+ */
+const asAppRole = (tx: postgres.TransactionSql) =>
+  tx`SELECT set_config('role', 'grip_app', true)`;
+
+/**
  * Run `fn` inside a transaction scoped to one tenant and one user.
  *
  * The three settings are set LOCAL, so they live and die with the transaction
@@ -68,6 +80,7 @@ export async function withTenant<T>(
   fn: (tx: postgres.TransactionSql) => Promise<T>,
 ): Promise<T> {
   return appSql().begin(async (tx) => {
+    await asAppRole(tx);
     await tx`SELECT set_config('app.tenant_id', ${ctx.tenantId}, true)`;
     await tx`SELECT set_config('app.user_id', ${ctx.userId}, true)`;
     await tx`SELECT set_config('app.is_platform_admin', ${String(ctx.isPlatformAdmin)}, true)`;
@@ -83,5 +96,8 @@ export async function withTenant<T>(
 export async function withoutTenant<T>(
   fn: (tx: postgres.TransactionSql) => Promise<T>,
 ): Promise<T> {
-  return appSql().begin(async (tx) => fn(tx)) as Promise<T>;
+  return appSql().begin(async (tx) => {
+    await asAppRole(tx);
+    return fn(tx);
+  }) as Promise<T>;
 }
