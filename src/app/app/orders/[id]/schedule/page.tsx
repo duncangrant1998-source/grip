@@ -4,7 +4,7 @@ import { requireSession } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { getOrder, listTechnicians } from "@/lib/queries";
 import { getAppointment, getScheduleContext, listBays, listCalendar } from "@/lib/schedule-queries";
-import { addDays, addMonths, formatLong, formatMonthDay, formatMonthYear, isDateString, startOfMonth } from "@/lib/dates";
+import { addDays, addMonths, formatLong, formatMinutes, formatMonthDay, formatMonthYear, isDateString, startOfMonth } from "@/lib/dates";
 import { ActionForm } from "@/components/ActionForm";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { btn, btnGhost, card } from "@/components/ui";
@@ -24,7 +24,7 @@ export default async function ScheduleWorkOrderPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ view?: string; date?: string; time?: string; bay?: string }>;
+  searchParams: Promise<{ view?: string; date?: string; time?: string; bay?: string; saved?: string }>;
 }) {
   const session = await requireSession();
   if (!can(session.role, "appointments.edit", session.extraRoles)) redirect("/app?denied=booking appointments");
@@ -52,9 +52,6 @@ export default async function ScheduleWorkOrderPage({
   const { from, to } = calendarRange(view, date);
   const items = await listCalendar(session, from, to);
 
-  const pickedTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(sp.time ?? "") ? sp.time : undefined;
-  const pickedBay = sp.bay === "none" ? "" : bays.find((b) => b.id === sp.bay)?.id;
-
   // A new booking starts from the quote: its billed hours (to the next quarter
   // hour), the technician on its labour and the customer's concern.
   const quotedMinutes = Math.ceil(labour.reduce((sum, l) => sum + Number(l.billed_hours), 0) * 4) * 15;
@@ -70,7 +67,7 @@ export default async function ScheduleWorkOrderPage({
         tech_id: labour.find((l) => techs.some((t) => t.id === l.tech_id))?.tech_id,
         concern: order.concern,
       };
-  const defaults = { ...start, date, time: pickedTime ?? start.time, bay_id: pickedBay ?? start.bay_id };
+  const defaults = { ...start, date };
 
   const here = `/app/orders/${order.id}/schedule`;
   const nav = (d: string, v = view) => `${here}?view=${v}&date=${d}`;
@@ -95,9 +92,14 @@ export default async function ScheduleWorkOrderPage({
       </div>
 
       {booked && (
-        <p className="rounded-md bg-blue-50 px-4 py-3 text-sm text-blue-800">
-          This job is already on the calendar for {formatLong(booked.local_date)}. Confirm that slot, or
-          change it and save to move it.
+        <p role="status" className={`rounded-md px-4 py-3 text-sm ${
+          sp.saved ? "bg-emerald-50 text-emerald-800" : "bg-blue-50 text-blue-800"
+        }`}>
+          {sp.saved ? "Saved. This job is now" : "This job is"} booked for{" "}
+          <span className="font-semibold">
+            {formatLong(booked.local_date)}, {formatMinutes(booked.start_min)} – {formatMinutes(booked.end_min)}
+          </span>
+          {booked.bay_name ? ` in ${booked.bay_name}` : " with no bay"}.
         </p>
       )}
 
@@ -105,6 +107,7 @@ export default async function ScheduleWorkOrderPage({
         <ActionForm action={scheduleWorkOrder} className={`${card} space-y-4 p-4 lg:sticky lg:top-4`} keepAfterSuccess>
           <AppointmentFields defaults={defaults} bays={bays} techs={techs} stacked />
           <input type="hidden" name="work_order_id" value={order.id} />
+          <input type="hidden" name="stay" defaultValue="" />
           <button className={`${btn} w-full`}>Save Appointment</button>
         </ActionForm>
 
@@ -113,7 +116,9 @@ export default async function ScheduleWorkOrderPage({
             <div>
               <h2 className="font-semibold">{heading}</h2>
               <p className="text-xs text-steel">
-                {view === "month" ? "Click a day to see its bays." : "Click an open slot to fill in the form."}
+                {view === "month"
+                  ? "Click a day to see its bays."
+                  : "Click an open slot to put this job there. It saves right away."}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">

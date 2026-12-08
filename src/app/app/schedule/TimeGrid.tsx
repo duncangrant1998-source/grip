@@ -13,6 +13,8 @@ export type GridItem = {
   detail?: string;
   status: string;
   href: string;
+  /** The job being scheduled. */
+  current?: boolean;
 };
 
 const HOUR_PX = 64;
@@ -154,7 +156,7 @@ export function TimeGrid({
                       target={embedded ? "_blank" : undefined}
                       className={`absolute overflow-hidden rounded-md border px-1.5 py-1 text-xs leading-tight shadow-sm transition hover:z-10 hover:shadow-md ${
                         STATUS_STYLE[it.status] ?? STATUS_STYLE.scheduled
-                      }`}
+                      } ${embedded && it.current ? "pointer-events-none ring-2 ring-shop" : ""}`}
                       style={{
                         top: px(from) + 1,
                         height: height - 2,

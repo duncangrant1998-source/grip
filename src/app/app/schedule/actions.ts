@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { RedirectType } from "next/navigation";
 import { z } from "zod";
 import { inShop } from "@/lib/auth";
 import { runAction, redirect, type ActionState } from "@/lib/action";
@@ -59,7 +60,10 @@ export async function createAppointment(_prev: ActionState, form: FormData): Pro
  * is confirmed or moved; an order never holds two live bookings.
  */
 export async function scheduleWorkOrder(_prev: ActionState, form: FormData): Promise<ActionState> {
-  const parsed = z.object({ work_order_id: uuid, ...slot }).safeParse(Object.fromEntries(form));
+  // `stay` carries the calendar view when the move was a click on the calendar.
+  const parsed = z.object({
+    work_order_id: uuid, ...slot, stay: z.enum(["", "day", "week", "month"]).optional(),
+  }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return bad(parsed);
   const a = parsed.data;
   const startsLocal = `${a.date} ${a.time}`;
@@ -95,6 +99,9 @@ export async function scheduleWorkOrder(_prev: ActionState, form: FormData): Pro
     });
     refresh();
     revalidatePath(`/app/orders/${a.work_order_id}`);
+    if (a.stay) {
+      redirect(`/app/orders/${a.work_order_id}/schedule?view=${a.stay}&date=${a.date}&saved=1`, RedirectType.replace);
+    }
     redirect(`/app/orders/${a.work_order_id}`);
   });
 }

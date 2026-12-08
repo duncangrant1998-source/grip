@@ -87,6 +87,7 @@ export function CalendarBoard({
       subtitle: i.vehicle,
       detail: [i.tech_name, i.concern].filter(Boolean).join(" · "),
       status: i.status,
+      current: i.id === highlightId,
       href: `/app/schedule/${i.id}`,
     }));
     gridSlot = slotHref && ((col, minute) => slotHref(date, toTimeInput(minute), col));
@@ -107,6 +108,7 @@ export function CalendarBoard({
       subtitle: [i.vehicle, i.bay_name].filter(Boolean).join(" · "),
       detail: i.tech_name ?? undefined,
       status: i.status,
+      current: i.id === highlightId,
       href: `/app/schedule/${i.id}`,
     }));
     gridSlot = slotHref && ((col, minute) => slotHref(col, toTimeInput(minute)));
