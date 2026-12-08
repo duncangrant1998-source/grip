@@ -75,8 +75,11 @@ export default async function AppointmentPage({ params }: { params: Promise<{ id
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {mayChange && appt.work_order_id && (
+            <Link href={`/app/orders/${appt.work_order_id}/schedule`} className={btn}>Edit / Reschedule</Link>
+          )}
           {appt.work_order_id && (
-            <Link href={`/app/orders/${appt.work_order_id}`} className={btn}>
+            <Link href={`/app/orders/${appt.work_order_id}`} className={btnGhost}>
               Open work order #{appt.work_order_number}
             </Link>
           )}
@@ -124,7 +127,7 @@ export default async function AppointmentPage({ params }: { params: Promise<{ id
         </div>
       )}
 
-      {mayChange && (
+      {mayChange && !appt.work_order_id && (
         <details className={`${card} p-5`}>
           <summary className="cursor-pointer text-sm font-semibold">Reschedule or change details</summary>
           <ActionForm action={updateAppointment} className="mt-4 space-y-4" keepAfterSuccess>

@@ -87,7 +87,7 @@ export function ScheduleBoard({
       <div className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 py-3">
         <div>
           <Link href={`/app/orders/${order.id}`} className="text-sm text-steel hover:text-ink">← Work order #{order.number}</Link>
-          <h1 className="mt-1 text-2xl font-bold">Schedule appointment</h1>
+          <h1 className="mt-1 text-2xl font-bold">{booked ? "Edit appointment" : "Schedule appointment"}</h1>
           <p className="text-steel">
             <span className="font-medium text-ink">{order.customer}</span> · {order.vehicle}
           </p>

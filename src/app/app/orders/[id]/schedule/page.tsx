@@ -12,8 +12,9 @@ import { ScheduleBoard } from "./ScheduleBoard";
 export const dynamic = "force-dynamic";
 
 /**
- * Choose the service slot agreed with the customer for an approved quote, with
- * the shop's calendar alongside so a hoist or a time isn't booked twice.
+ * Choose the service slot agreed with the customer for an approved quote, or move
+ * one already booked, with the shop's calendar alongside so a hoist or a time
+ * isn't booked twice.
  */
 export default async function ScheduleWorkOrderPage({
   params,
@@ -30,7 +31,6 @@ export default async function ScheduleWorkOrderPage({
   const data = await getOrder(session, id);
   if (!data) notFound();
   const { order, labour } = data;
-  if (order.status !== "approved") redirect(`/app/orders/${order.id}`);
 
   const sp = await searchParams;
   const [ctx, bays, techs, existing] = await Promise.all([
@@ -41,6 +41,7 @@ export default async function ScheduleWorkOrderPage({
   ]);
   const held = existing?.appt;
   const booked = held && ["scheduled", "confirmed", "arrived"].includes(held.status) ? held : null;
+  if (!booked && order.status !== "approved") redirect(`/app/orders/${order.id}`);
 
   // The date on the form is the date the calendar shows.
   const view = calendarViewName(sp.view);

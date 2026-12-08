@@ -130,7 +130,10 @@ export default async function WorkOrderPage({
   // booking no longer counts.
   const booking = order.appointment_id ? (await getAppointment(session, order.appointment_id))?.appt : undefined;
   const slot = booking && !["cancelled", "no_show"].includes(booking.status) ? booking : null;
-  const maySchedule = order.status === "approved" && can(session.role, "appointments.edit", session.extraRoles);
+  // A booking can be moved for as long as it hasn't started; a new one needs an approved quote.
+  const movable = !!slot && ["scheduled", "confirmed", "arrived"].includes(slot.status);
+  const maySchedule = (movable || (!slot && order.status === "approved")) &&
+    can(session.role, "appointments.edit", session.extraRoles);
   const hasBackorder = parts.some((p) => p.qty_backordered > 0);
 
   return (
@@ -200,7 +203,7 @@ export default async function WorkOrderPage({
           )}
           {maySchedule && (
             <Link href={`/app/orders/${order.id}/schedule`} className={`${btn} ${actionBox} flex items-center justify-center whitespace-nowrap !px-2`}>
-              Schedule Appointment
+              {movable ? "Edit / Reschedule" : "Schedule Appointment"}
             </Link>
           )}
           {mayAdvance && next && (

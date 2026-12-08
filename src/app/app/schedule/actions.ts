@@ -123,12 +123,13 @@ export async function scheduleWorkOrder(_prev: ActionState, form: FormData): Pro
                (SELECT p.status FROM grip.appointments p WHERE p.id = w.appointment_id) AS appt_status
         FROM grip.work_orders w WHERE w.id = ${a.work_order_id} FOR UPDATE OF w`;
       if (!wo) throw Object.assign(new Error("Work order not found."), { code: "P0001" });
-      if (wo.status !== "approved") {
+      const live = !!wo.appointment_id && ["scheduled", "confirmed", "arrived"].includes(wo.appt_status ?? "");
+      if (!live && wo.status !== "approved") {
         throw Object.assign(new Error("Only an approved quote can be scheduled."), { code: "P0001" });
       }
 
       const { start, minutes } = await measure(tx, a, hours);
-      if (wo.appointment_id && ["scheduled", "confirmed", "arrived"].includes(wo.appt_status ?? "")) {
+      if (live && wo.appointment_id) {
         await tx`
           SELECT grip.update_appointment(
             ${wo.appointment_id}, ${start}::text::timestamp, ${Math.min(minutes, FIRST_DAY)},
