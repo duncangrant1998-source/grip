@@ -19,6 +19,7 @@ const SHOWN = 4;
  */
 export function MonthGrid({
   gridStart, weeks, month, today, items, canEdit,
+  dayHref = (d) => `/app/schedule?view=day&date=${d}`, embedded = false,
 }: {
   gridStart: string;
   weeks: number;
@@ -26,6 +27,9 @@ export function MonthGrid({
   today: string;
   items: CalendarItem[];
   canEdit: boolean;
+  dayHref?: (date: string) => string;
+  /** Day clicks replace the page without scrolling; bookings open in a new tab. */
+  embedded?: boolean;
 }) {
   const byDay = new Map<string, CalendarItem[]>();
   for (const i of items) {
@@ -56,7 +60,7 @@ export function MonthGrid({
             >
               <div className="mb-1 flex items-center justify-between px-1">
                 <Link
-                  href={`/app/schedule?view=day&date=${d}`}
+                  href={dayHref(d)} replace={embedded} scroll={!embedded}
                   className={`text-sm font-semibold hover:underline ${isToday ? "text-shop" : ""}`}
                 >
                   {Number(d.slice(8))}
@@ -71,6 +75,7 @@ export function MonthGrid({
                   <Link
                     key={i.id}
                     href={`/app/schedule/${i.id}`}
+                    target={embedded ? "_blank" : undefined}
                     className={`block truncate rounded border px-1.5 py-0.5 text-[11px] leading-tight hover:brightness-95 ${STATUS_STYLE[i.status] ?? STATUS_STYLE.scheduled}`}
                     title={`${formatMinutes(i.start_min)} · ${i.customer_name} · ${i.vehicle}`}
                   >
@@ -78,7 +83,7 @@ export function MonthGrid({
                   </Link>
                 ))}
                 {list.length > SHOWN && (
-                  <Link href={`/app/schedule?view=day&date=${d}`} className="block px-1.5 text-[11px] font-medium text-steel hover:text-ink">
+                  <Link href={dayHref(d)} replace={embedded} scroll={!embedded} className="block px-1.5 text-[11px] font-medium text-steel hover:text-ink">
                     +{list.length - SHOWN} more
                   </Link>
                 )}

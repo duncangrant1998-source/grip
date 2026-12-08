@@ -70,6 +70,7 @@ export function TimeGrid({
   slotHref,
   nowMin,
   nowCols,
+  embedded = false,
 }: {
   columns: GridColumn[];
   items: GridItem[];
@@ -79,6 +80,8 @@ export function TimeGrid({
   /** Minutes since midnight, to draw a "now" line in the columns listed in nowCols. */
   nowMin?: number;
   nowCols?: string[];
+  /** Slot clicks replace the page without scrolling; bookings open in a new tab. */
+  embedded?: boolean;
 }) {
   const startMin = openHour * 60;
   const endMin = closeHour * 60;
@@ -130,7 +133,8 @@ export function TimeGrid({
                   const cls = `block ${whole ? "border-t border-slate-200" : "border-t border-dashed border-slate-100"}`;
                   const style = { height: (SLOT_MIN / 60) * HOUR_PX };
                   return slotHref ? (
-                    <Link key={m} href={slotHref(col.key, m)} className={`${cls} hover:bg-orange-50/60`} style={style}
+                    <Link key={m} href={slotHref(col.key, m)} replace={embedded} scroll={!embedded}
+                      className={`${cls} hover:bg-orange-50/60`} style={style}
                       aria-label={`Book ${col.label} at ${formatMinutes(m)}`} />
                   ) : (
                     <div key={m} className={cls} style={style} />
@@ -147,6 +151,7 @@ export function TimeGrid({
                     <Link
                       key={it.id}
                       href={it.href}
+                      target={embedded ? "_blank" : undefined}
                       className={`absolute overflow-hidden rounded-md border px-1.5 py-1 text-xs leading-tight shadow-sm transition hover:z-10 hover:shadow-md ${
                         STATUS_STYLE[it.status] ?? STATUS_STYLE.scheduled
                       }`}

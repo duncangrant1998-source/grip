@@ -4,15 +4,14 @@ import { requireSession } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { getScheduleContext, listBays, listCalendar } from "@/lib/schedule-queries";
 import {
-  addDays, addMonths, daysBetween, formatLong, formatDayName, formatMonthDay, formatMonthYear,
-  formatMinutes, isDateString, startOfMonth, startOfWeek, toTimeInput, weekDays,
+  addDays, addMonths, formatLong, formatMonthDay, formatMonthYear, formatMinutes, isDateString,
+  startOfMonth,
 } from "@/lib/dates";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { SectionShell } from "@/components/SectionShell";
 import { ServiceNav } from "@/components/ServiceNav";
 import { btn, btnGhost } from "@/components/ui";
-import { MonthGrid } from "./MonthGrid";
-import { TimeGrid, type GridColumn, type GridItem } from "./TimeGrid";
+import { CalendarBoard, calendarHours, calendarRange, calendarViewName } from "./CalendarBoard";
 
 export const dynamic = "force-dynamic";
 
@@ -26,17 +25,11 @@ export default async function SchedulePage({
 
   const sp = await searchParams;
   const ctx = await getScheduleContext(session);
-  const view = sp.view === "week" ? "week" : sp.view === "month" ? "month" : "day";
+  const view = calendarViewName(sp.view);
   const date = isDateString(sp.date) ? sp.date : ctx.today;
 
-  // A month view shows whole weeks, so it also covers the tail of the previous
-  // month and the start of the next.
   const monthStart = startOfMonth(date);
-  const monthGridStart = startOfWeek(monthStart);
-  const monthGridEnd = addDays(startOfWeek(addDays(addMonths(date, 1), -1)), 7);
-
-  const from = view === "month" ? monthGridStart : view === "week" ? startOfWeek(date) : date;
-  const to = view === "month" ? monthGridEnd : addDays(from, view === "week" ? 7 : 1);
+  const { from, to } = calendarRange(view, date);
 
   const [items, bays] = await Promise.all([
     listCalendar(session, from, to),
@@ -46,70 +39,7 @@ export default async function SchedulePage({
   const canEdit = can(session.role, "appointments.edit", session.extraRoles);
   const isTech = session.role === "technician";
 
-  // Keep the grid tall enough that nothing booked outside normal hours disappears.
-  const earliest = items.length ? Math.min(...items.map((i) => i.start_min)) : ctx.open_hour * 60;
-  const latest = items.length ? Math.max(...items.map((i) => i.start_min + i.minutes)) : ctx.close_hour * 60;
-  const openHour = Math.min(ctx.open_hour, Math.floor(earliest / 60));
-  const closeHour = Math.min(24, Math.max(ctx.close_hour, Math.ceil(latest / 60)));
-
-  let columns: GridColumn[] = [];
-  let gridItems: GridItem[] = [];
-  let slotHref: ((col: string, minute: number) => string) | undefined;
-  let nowCols: string[] = [];
-
-  if (view === "month") {
-    // handled by MonthGrid below
-  } else if (view === "day") {
-    columns = bays.map((b) => ({
-      key: b.id, label: b.name,
-      sub: `${items.filter((i) => i.bay_id === b.id).length} booked`,
-    }));
-    // A bay retired since the appointment was made still needs a home on the grid.
-    const known = new Set(bays.map((b) => b.id));
-    for (const i of items) {
-      if (i.bay_id && !known.has(i.bay_id)) {
-        known.add(i.bay_id);
-        columns.push({ key: i.bay_id, label: i.bay_name ?? "Bay", sub: "retired" });
-      }
-    }
-    columns.push({ key: "none", label: "No bay", sub: "unassigned" });
-
-    gridItems = items.map((i) => ({
-      id: i.id,
-      col: i.bay_id ?? "none",
-      startMin: i.start_min,
-      endMin: i.start_min + i.minutes,
-      title: i.customer_name,
-      subtitle: i.vehicle,
-      detail: [i.tech_name, i.concern].filter(Boolean).join(" · "),
-      status: i.status,
-      href: `/app/schedule/${i.id}`,
-    }));
-    slotHref = (col, minute) =>
-      `/app/schedule/new?date=${date}&time=${toTimeInput(minute)}${col !== "none" ? `&bay=${col}` : ""}`;
-    nowCols = date === ctx.today ? columns.map((c) => c.key) : [];
-  } else {
-    const days = weekDays(date);
-    columns = days.map((d) => ({
-      key: d, label: `${formatDayName(d)} ${formatMonthDay(d)}`,
-      sub: `${items.filter((i) => i.local_date === d).length} booked`,
-      highlight: d === ctx.today,
-    }));
-    gridItems = items.map((i) => ({
-      id: i.id,
-      col: i.local_date,
-      startMin: i.start_min,
-      endMin: i.start_min + i.minutes,
-      title: i.customer_name,
-      subtitle: [i.vehicle, i.bay_name].filter(Boolean).join(" · "),
-      detail: i.tech_name ?? undefined,
-      status: i.status,
-      href: `/app/schedule/${i.id}`,
-    }));
-    slotHref = (col, minute) => `/app/schedule/new?date=${col}&time=${toTimeInput(minute)}`;
-    nowCols = [ctx.today];
-  }
-
+  const { openHour, closeHour } = calendarHours(ctx, items);
   const move = (n: number) =>
     view === "month" ? addMonths(date, n) : addDays(date, n * (view === "week" ? 7 : 1));
   const nav = (d: string, v = view) => `/app/schedule?view=${v}&date=${d}`;
@@ -149,26 +79,13 @@ export default async function SchedulePage({
         </div>
       </div>
 
-      {view === "month" ? (
-        <MonthGrid
-          gridStart={monthGridStart}
-          weeks={daysBetween(monthGridStart, monthGridEnd) / 7}
-          month={monthStart.slice(0, 7)}
-          today={ctx.today}
-          items={items}
-          canEdit={canEdit}
-        />
-      ) : (
-        <TimeGrid
-          columns={columns}
-          items={gridItems}
-          openHour={openHour}
-          closeHour={closeHour}
-          slotHref={canEdit ? slotHref : undefined}
-          nowMin={ctx.now_min}
-          nowCols={nowCols}
-        />
-      )}
+      <CalendarBoard
+        view={view} date={date} ctx={ctx} items={items} bays={bays} canEdit={canEdit}
+        slotHref={canEdit
+          ? (d, time, bay) =>
+              `/app/schedule/new?date=${d}&time=${time}${bay && bay !== "none" ? `&bay=${bay}` : ""}`
+          : undefined}
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-steel">
         <div className="flex flex-wrap gap-3">
