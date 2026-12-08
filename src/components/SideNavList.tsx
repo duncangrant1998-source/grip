@@ -23,7 +23,7 @@ export function SideNavList({ items }: { items: SideNavItem[] }) {
         <Link
           key={item.href}
           href={item.href}
-          className={`flex shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-lg px-3.5 py-2.5 font-medium transition lg:whitespace-normal ${
+          className={`capitalize flex shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-lg px-3.5 py-2.5 font-medium transition lg:whitespace-normal ${
             item.active
               ? "bg-shop/10 text-shop"
               : "text-steel hover:bg-slate-50 hover:text-ink"

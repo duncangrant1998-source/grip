@@ -327,7 +327,7 @@ async function HoursTab({
             <Link
               key={p.label}
               href={`/app/time?tab=hours&from=${p.from}&to=${p.to}`}
-              className={`rounded-full border px-3 py-1 text-xs font-medium ${
+              className={`capitalize rounded-full border px-3 py-1 text-xs font-medium ${
                 p.from === start && p.to === end ? "border-shop bg-orange-50" : "border-slate-200 bg-white text-steel hover:text-ink"
               }`}
             >

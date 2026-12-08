@@ -42,7 +42,7 @@ export function ForgotForm() {
       <button
         type="submit"
         disabled={pending}
-        className="w-full rounded-md bg-ink px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-black disabled:opacity-60"
+        className="capitalize w-full rounded-md bg-ink px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-black disabled:opacity-60"
       >
         {pending ? "Sending…" : "Send reset link"}
       </button>

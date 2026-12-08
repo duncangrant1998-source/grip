@@ -57,14 +57,14 @@ function Hero() {
           <div className="mt-9 flex flex-wrap items-center gap-4">
             <Link
               href="/contact"
-              className="group inline-flex items-center gap-2 rounded-lg bg-shop px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-shop/25 transition hover:-translate-y-0.5 hover:bg-shop/90 hover:shadow-xl hover:shadow-shop/30"
+              className="capitalize group inline-flex items-center gap-2 rounded-lg bg-shop px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-shop/25 transition hover:-translate-y-0.5 hover:bg-shop/90 hover:shadow-xl hover:shadow-shop/30"
             >
               Get in touch
               <ArrowRightIcon className="h-4 w-4 transition group-hover:translate-x-0.5" />
             </Link>
             <Link
               href="/features"
-              className="rounded-lg border border-blueline px-6 py-3.5 text-sm font-semibold text-navy transition hover:-translate-y-0.5 hover:border-navy hover:shadow-md"
+              className="capitalize rounded-lg border border-blueline px-6 py-3.5 text-sm font-semibold text-navy transition hover:-translate-y-0.5 hover:border-navy hover:shadow-md"
             >
               See what it does
             </Link>
@@ -274,7 +274,7 @@ function ContactTeaser() {
           </p>
           <Link
             href="/contact"
-            className="mt-8 inline-flex items-center gap-2 rounded-lg bg-white px-6 py-3.5 text-sm font-semibold text-navy shadow-lg transition hover:-translate-y-0.5 hover:bg-white/90 hover:shadow-xl"
+            className="capitalize mt-8 inline-flex items-center gap-2 rounded-lg bg-white px-6 py-3.5 text-sm font-semibold text-navy shadow-lg transition hover:-translate-y-0.5 hover:bg-white/90 hover:shadow-xl"
           >
             Contact us
             <ArrowRightIcon className="h-4 w-4" />

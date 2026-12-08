@@ -12,7 +12,7 @@
 export function DeleteTierButton({ tierName }: { tierName: string }) {
   return (
     <button
-      className="text-xs font-medium text-red-700 hover:underline"
+      className="capitalize text-xs font-medium text-red-700 hover:underline"
       onClick={(e) => {
         if (!confirm(`Delete the "${tierName}" pricing tier? Any line using it keeps its price but loses the tier.`)) {
           e.preventDefault();

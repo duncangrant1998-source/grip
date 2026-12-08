@@ -27,7 +27,7 @@ export function SiteHeader() {
           ))}
           <Link
             href="/login"
-            className="ml-2 rounded-full bg-navy px-4 py-2 font-semibold text-white shadow-sm transition hover:bg-navy/90 hover:shadow-md"
+            className="capitalize ml-2 rounded-full bg-navy px-4 py-2 font-semibold text-white shadow-sm transition hover:bg-navy/90 hover:shadow-md"
           >
             Sign in
           </Link>

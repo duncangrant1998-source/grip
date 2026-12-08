@@ -37,13 +37,13 @@ export default async function ShiftsPage({
     <div className="flex gap-1 rounded-lg bg-slate-100 p-1 text-sm">
       <Link
         href={`/app/admin/shifts?view=week${hoursQs}`}
-        className={`rounded-md px-3 py-1.5 font-medium ${view === "week" ? "bg-white shadow-sm" : "text-steel hover:text-ink"}`}
+        className={`capitalize rounded-md px-3 py-1.5 font-medium ${view === "week" ? "bg-white shadow-sm" : "text-steel hover:text-ink"}`}
       >
         Week grid
       </Link>
       <Link
         href={`/app/admin/shifts?view=calendar${hoursQs}`}
-        className={`rounded-md px-3 py-1.5 font-medium ${view === "calendar" ? "bg-white shadow-sm" : "text-steel hover:text-ink"}`}
+        className={`capitalize rounded-md px-3 py-1.5 font-medium ${view === "calendar" ? "bg-white shadow-sm" : "text-steel hover:text-ink"}`}
       >
         Calendar
       </Link>

@@ -50,7 +50,7 @@ export default async function SalesPage({
       <div className="flex w-fit gap-1 rounded-lg bg-slate-100 p-1 text-sm">
         {TABS.map((t) => (
           <Link key={t.key} href={`/app/parts/sales?scope=${t.key}`}
-            className={`rounded-md px-3 py-1.5 font-medium ${scope === t.key ? "bg-white shadow-sm" : "text-steel hover:text-ink"}`}>
+            className={`capitalize rounded-md px-3 py-1.5 font-medium ${scope === t.key ? "bg-white shadow-sm" : "text-steel hover:text-ink"}`}>
             {t.label}
           </Link>
         ))}

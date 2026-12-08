@@ -50,7 +50,7 @@ export default function PricingPage() {
               </p>
               <Link
                 href="/contact"
-                className="mt-8 inline-flex items-center justify-center gap-2 rounded-lg border border-navy px-6 py-3 text-center text-sm font-semibold text-navy transition hover:bg-navy hover:text-white"
+                className="capitalize mt-8 inline-flex items-center justify-center gap-2 rounded-lg border border-navy px-6 py-3 text-center text-sm font-semibold text-navy transition hover:bg-navy hover:text-white"
               >
                 Get notified
               </Link>
@@ -71,7 +71,7 @@ export default function PricingPage() {
               </p>
               <Link
                 href="/contact"
-                className="mt-8 inline-flex items-center justify-center gap-2 rounded-lg bg-shop px-6 py-3 text-center text-sm font-semibold text-white shadow-md shadow-shop/25 transition hover:-translate-y-0.5 hover:bg-shop/90"
+                className="capitalize mt-8 inline-flex items-center justify-center gap-2 rounded-lg bg-shop px-6 py-3 text-center text-sm font-semibold text-white shadow-md shadow-shop/25 transition hover:-translate-y-0.5 hover:bg-shop/90"
               >
                 Get notified
               </Link>
@@ -104,7 +104,7 @@ export default function PricingPage() {
             </h2>
             <Link
               href="/contact"
-              className="mt-8 inline-flex items-center gap-2 rounded-lg bg-white px-6 py-3.5 text-sm font-semibold text-navy shadow-lg transition hover:-translate-y-0.5 hover:bg-white/90 hover:shadow-xl"
+              className="capitalize mt-8 inline-flex items-center gap-2 rounded-lg bg-white px-6 py-3.5 text-sm font-semibold text-navy shadow-lg transition hover:-translate-y-0.5 hover:bg-white/90 hover:shadow-xl"
             >
               Contact us
               <ArrowRightIcon className="h-4 w-4" />

@@ -128,7 +128,7 @@ export default async function InventoryPage({
           <div className="flex flex-wrap gap-1.5 text-sm">
             <Link
               href={href({ cat: "", sub: "" })}
-              className={`rounded-full border px-3 py-1 font-medium ${
+              className={`capitalize rounded-full border px-3 py-1 font-medium ${
                 !cat ? "border-shop bg-orange-50" : "border-slate-200 bg-white text-steel hover:text-ink"
               }`}
             >
@@ -138,7 +138,7 @@ export default async function InventoryPage({
               <Link
                 key={name}
                 href={href({ cat: name, sub: "" })}
-                className={`rounded-full border px-3 py-1 font-medium ${
+                className={`capitalize rounded-full border px-3 py-1 font-medium ${
                   cat === name ? "border-shop bg-orange-50" : "border-slate-200 bg-white text-steel hover:text-ink"
                 }`}
               >
@@ -150,7 +150,7 @@ export default async function InventoryPage({
             <div className="flex flex-wrap gap-1.5 border-l-2 border-slate-200 pl-3 text-xs">
               <Link
                 href={href({ sub: "" })}
-                className={`rounded-full border px-2.5 py-0.5 font-medium ${
+                className={`capitalize rounded-full border px-2.5 py-0.5 font-medium ${
                   !sub ? "border-shop bg-orange-50" : "border-slate-200 bg-white text-steel hover:text-ink"
                 }`}
               >
@@ -160,7 +160,7 @@ export default async function InventoryPage({
                 <Link
                   key={name}
                   href={href({ sub: name })}
-                  className={`rounded-full border px-2.5 py-0.5 font-medium ${
+                  className={`capitalize rounded-full border px-2.5 py-0.5 font-medium ${
                     sub === name ? "border-shop bg-orange-50" : "border-slate-200 bg-white text-steel hover:text-ink"
                   }`}
                 >
@@ -178,7 +178,7 @@ export default async function InventoryPage({
             <Link
               key={v.key}
               href={href({ view: v.key })}
-              className={`rounded-md px-3 py-1.5 font-medium ${
+              className={`capitalize rounded-md px-3 py-1.5 font-medium ${
                 view === v.key ? "bg-white shadow-sm" : "text-steel hover:text-ink"
               }`}
             >

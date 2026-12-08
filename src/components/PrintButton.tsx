@@ -5,7 +5,7 @@ export function PrintButton() {
     <button
       type="button"
       onClick={() => window.print()}
-      className="rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white hover:bg-black"
+      className="capitalize rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white hover:bg-black"
     >
       Print / Save as PDF
     </button>
