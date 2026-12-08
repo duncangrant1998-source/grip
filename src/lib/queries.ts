@@ -105,6 +105,8 @@ export type PartLine = {
   id: string; part_id: string; sku: string; description: string; qty: number;
   unit_price: string; unit_cost?: string; qty_reserved: number; qty_consumed: number;
   qty_backordered: number; is_taxable: boolean; is_warranty: boolean;
+  /** The part's count on the shelf across the shop, reserved units included. */
+  on_hand: number;
   pricing_tier_id: string | null; manufacturer_warranty_text: string | null;
   show_manufacturer_warranty: boolean; price_is_manual: boolean;
   added_by: string | null; created_at: Date;
@@ -170,6 +172,7 @@ export async function getOrder(session: Session, id: string) {
              ${showCost ? tx`pl.unit_cost,` : tx``}
              pl.qty_reserved, pl.qty_consumed, pl.qty_backordered, pl.is_taxable, pl.is_warranty,
              pl.pricing_tier_id, p.manufacturer_warranty_text, pl.show_manufacturer_warranty,
+             coalesce(s.qty_on_hand, 0) AS on_hand,
              -- Read through to_jsonb so this query works whether or not migration
              -- 0031 (which adds the column) has reached this database yet.
              coalesce((to_jsonb(pl) ->> 'price_is_manual')::boolean, false) AS price_is_manual,
@@ -178,6 +181,7 @@ export async function getOrder(session: Session, id: string) {
              pl.created_at
       FROM grip.work_order_part_lines pl
       JOIN grip.parts p ON p.id = pl.part_id
+      LEFT JOIN grip.part_stock s ON s.part_id = pl.part_id
       LEFT JOIN grip.users u ON u.id = pl.added_by_user_id
       LEFT JOIN grip.users eu ON eu.id = pl.edited_by_user_id
       WHERE pl.work_order_id = ${id}

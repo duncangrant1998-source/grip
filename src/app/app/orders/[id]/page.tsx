@@ -387,9 +387,10 @@ export default async function WorkOrderPage({
                   {mayPart && p.qty_consumed === 0 ? (
                     <QtyBox action={setPartLineQty} fields={{ work_order_id: order.id, line_id: p.id }} qty={p.qty} />
                   ) : p.qty}
-                  <div className="mt-0.5 space-x-1 text-[11px]">
+                  <div className="mt-0.5 flex flex-wrap justify-end gap-1 whitespace-nowrap text-[11px]">
+                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-700">in stock {p.on_hand}</span>
                     {p.qty_consumed > 0 && <span className="rounded bg-violet-50 px-1.5 py-0.5 text-violet-700">used {p.qty_consumed}</span>}
-                    {p.qty_reserved > 0 && <span className="rounded bg-blue-50 px-1.5 py-0.5 text-blue-700">reserved {p.qty_reserved}</span>}
+                    {(p.qty_reserved > 0 || p.qty_consumed === 0) && <span className="rounded bg-blue-50 px-1.5 py-0.5 text-blue-700">reserved {p.qty_reserved}</span>}
                     {p.qty_backordered > 0 && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">backordered {p.qty_backordered}</span>}
                   </div>
                 </td>
