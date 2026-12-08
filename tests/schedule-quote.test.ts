@@ -1,0 +1,70 @@
+/**
+ * Scheduling an approved quote: the same database steps as the scheduleWorkOrder
+ * action, run as the restricted app role. A quote with no booking gets one and is
+ * linked to it, and a clash with another booking leaves the order unscheduled.
+ */
+import { beforeAll, afterAll, describe, expect, test } from "vitest";
+import {
+  app, owner, asTenant, assertAppRoleIsRestricted,
+  createShop, closeAll, dropShops, type Shop,
+} from "./helpers";
+
+let shop: Shop;
+let bay: string;
+type Row = Record<string, any>;
+
+const as = <T>(fn: Parameters<typeof asTenant<T>>[2]) =>
+  asTenant(app(), { tenantId: shop.tenantId, userId: shop.users.service_advisor }, fn);
+
+const approvedQuote = async () => {
+  const [{ id }] = await as((tx) => tx<Row[]>`
+    SELECT grip.create_work_order(${shop.customerId}, ${shop.vehicleId}, 'Brakes', NULL) AS id`);
+  await as((tx) => tx`SELECT grip.transition_work_order(${id}, 'approved')`);
+  return id as string;
+};
+
+const schedule = (order: string, at: string) =>
+  as(async (tx) => {
+    const [{ id }] = await tx<Row[]>`
+      SELECT grip.create_appointment(${shop.customerId}, ${shop.vehicleId},
+        ${at}::text::timestamp, 60, ${bay}, NULL, 'Brakes') AS id`;
+    await tx`UPDATE grip.work_orders SET appointment_id = ${id} WHERE id = ${order}`;
+    await tx`SELECT grip.log_audit('work_order.scheduled', 'work_order', ${order},
+      jsonb_build_object('starts_local', ${at}::text))`;
+  });
+
+const orderOf = async (id: string) =>
+  (await owner()<Row[]>`SELECT status, appointment_id FROM grip.work_orders WHERE id = ${id}`)[0];
+
+beforeAll(async () => {
+  await assertAppRoleIsRestricted();
+  await dropShops("sq-shop");
+  shop = await createShop("sq-shop");
+  await owner()`
+    INSERT INTO grip.tenant_settings (tenant_id, default_labour_rate, labour_billing_mode, default_tax_rate_id, timezone)
+    VALUES (${shop.tenantId}, 100.00, 'flat_rate', ${shop.taxRateId}, 'America/Toronto')`;
+  [{ id: bay }] = await owner()<Row[]>`
+    INSERT INTO grip.bays (tenant_id, name) VALUES (${shop.tenantId}, 'Bay 1') RETURNING id`;
+});
+
+afterAll(async () => {
+  await dropShops("sq-shop");
+  await closeAll();
+});
+
+describe("scheduling an approved quote", () => {
+  test("books the slot, links it and leaves the order approved", async () => {
+    const order = await approvedQuote();
+    await schedule(order, "2031-05-01 09:00");
+    const after = await orderOf(order);
+    expect(after.status).toBe("approved");
+    expect(after.appointment_id).not.toBeNull();
+  });
+
+  test("a taken bay is refused and nothing is linked", async () => {
+    await schedule(await approvedQuote(), "2031-05-02 09:00");
+    const second = await approvedQuote();
+    await expect(schedule(second, "2031-05-02 09:30")).rejects.toThrow(/already booked/);
+    expect((await orderOf(second)).appointment_id).toBeNull();
+  });
+});

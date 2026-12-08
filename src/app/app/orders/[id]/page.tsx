@@ -9,7 +9,8 @@ import {
   EXEMPT_REASON_LABELS, MODE_LABELS, bpsToPercent, dateTime, isDetailsEditable, isEditable,
   isLabourEditable, money, STATUS_LABELS } from "@/lib/format";
 import { ActionForm } from "@/components/ActionForm";
-import { formatDuration } from "@/lib/dates";
+import { formatDuration, formatLong, formatMinutes } from "@/lib/dates";
+import { getAppointment } from "@/lib/schedule-queries";
 import { TaxToggle } from "@/components/TaxToggle";
 import { LineToggle } from "@/components/LineToggle";
 import { LineSelect } from "@/components/LineSelect";
@@ -124,6 +125,11 @@ export default async function WorkOrderPage({
     : [];
   const mayCancel = !ready && ["quote", "approved", "in_progress"].includes(order.status) &&
     canTransition(session.role, "cancelled", session.extraRoles);
+  // The slot this job holds on the calendar, if any. A cancelled or missed
+  // booking no longer counts.
+  const booking = order.appointment_id ? (await getAppointment(session, order.appointment_id))?.appt : undefined;
+  const slot = booking && !["cancelled", "no_show"].includes(booking.status) ? booking : null;
+  const maySchedule = order.status === "approved" && can(session.role, "appointments.edit", session.extraRoles);
   const hasBackorder = parts.some((p) => p.qty_backordered > 0);
 
   return (
@@ -191,6 +197,11 @@ export default async function WorkOrderPage({
               <button className={`${btnGhost} ${actionBox}`}>Update</button>
             </ActionForm>
           )}
+          {maySchedule && (
+            <Link href={`/app/orders/${order.id}/schedule`} className={`${btn} ${actionBox} flex items-center justify-center whitespace-nowrap !px-2`}>
+              Schedule Appointment
+            </Link>
+          )}
           {mayAdvance && next && (
             <ActionForm action={transition}>
               <input type="hidden" name="work_order_id" value={order.id} />
@@ -200,6 +211,18 @@ export default async function WorkOrderPage({
           )}
         </div>
       </div>
+
+      {slot && can(session.role, "appointments.view", session.extraRoles) && (
+        <p className={`${card} px-5 py-3 text-sm`}>
+          <span className="text-steel">Appointment: </span>
+          <Link href={`/app/schedule/${slot.id}`} className="font-semibold hover:underline">
+            {formatLong(slot.local_date)}, {formatMinutes(slot.start_min)} – {formatMinutes(slot.end_min)}
+          </Link>
+          <span className="text-steel">
+            {slot.bay_name && ` · ${slot.bay_name}`}{slot.tech_name && ` · ${slot.tech_name}`}
+          </span>
+        </p>
+      )}
 
       {hasBackorder && editable && (
         <p className="rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-800">

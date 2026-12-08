@@ -53,6 +53,52 @@ export async function createAppointment(_prev: ActionState, form: FormData): Pro
   });
 }
 
+/**
+ * Puts an approved work order on the calendar for the slot agreed with the
+ * customer. An order booked from the calendar already holds a slot, so that one
+ * is confirmed or moved; an order never holds two live bookings.
+ */
+export async function scheduleWorkOrder(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({ work_order_id: uuid, ...slot }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const a = parsed.data;
+  const startsLocal = `${a.date} ${a.time}`;
+
+  return runAction("appointments.edit", async (session) => {
+    await inShop(session, async (tx) => {
+      // Locked, so two people pressing Save at once cannot book it twice.
+      const [wo] = await tx<
+        { customer_id: string; vehicle_id: string; status: string; appointment_id: string | null; appt_status: string | null }[]
+      >`SELECT w.customer_id, w.vehicle_id, w.status, w.appointment_id,
+               (SELECT p.status FROM grip.appointments p WHERE p.id = w.appointment_id) AS appt_status
+        FROM grip.work_orders w WHERE w.id = ${a.work_order_id} FOR UPDATE OF w`;
+      if (!wo) throw Object.assign(new Error("Work order not found."), { code: "P0001" });
+      if (wo.status !== "approved") {
+        throw Object.assign(new Error("Only an approved quote can be scheduled."), { code: "P0001" });
+      }
+
+      if (wo.appointment_id && ["scheduled", "confirmed", "arrived"].includes(wo.appt_status ?? "")) {
+        await tx`
+          SELECT grip.update_appointment(
+            ${wo.appointment_id}, ${startsLocal}::text::timestamp, ${a.minutes},
+            ${a.bay_id ?? null}, ${a.tech_id ?? null}, ${a.concern ?? null})`;
+      } else {
+        const [made] = await tx<{ id: string }[]>`
+          SELECT grip.create_appointment(
+            ${wo.customer_id}, ${wo.vehicle_id}, ${startsLocal}::text::timestamp,
+            ${a.minutes}, ${a.bay_id ?? null}, ${a.tech_id ?? null}, ${a.concern ?? null}) AS id`;
+        await tx`UPDATE grip.work_orders SET appointment_id = ${made.id} WHERE id = ${a.work_order_id}`;
+      }
+      await tx`
+        SELECT grip.log_audit('work_order.scheduled', 'work_order', ${a.work_order_id},
+          jsonb_build_object('starts_local', ${startsLocal}::text))`;
+    });
+    refresh();
+    revalidatePath(`/app/orders/${a.work_order_id}`);
+    redirect(`/app/orders/${a.work_order_id}`);
+  });
+}
+
 export async function updateAppointment(_prev: ActionState, form: FormData): Promise<ActionState> {
   const parsed = z.object({ id: uuid, ...slot }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return bad(parsed);

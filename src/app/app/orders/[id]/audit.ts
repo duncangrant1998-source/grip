@@ -49,6 +49,8 @@ export function describeAudit(action: string, diff: Diff): string {
       return d.name ? `set tax to ${str(d.name)}` : "removed tax";
     case "work_order.labour_mode_changed":
       return `changed labour billing to ${str(d.to).replace("_", " ")}`;
+    case "work_order.scheduled":
+      return `set the appointment for ${str(d.starts_local)}`;
     case "work_order.status_changed":
       return `changed the status from ${(STATUS_LABELS[str(d.from)] ?? str(d.from)).toLowerCase()} to ${(STATUS_LABELS[str(d.to)] ?? str(d.to)).toLowerCase()}`;
     default:
