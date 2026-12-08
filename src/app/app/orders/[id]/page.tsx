@@ -8,6 +8,7 @@ import { resolvePartSearch } from "@/lib/parts-queries";
 import {
   EXEMPT_REASON_LABELS, MODE_LABELS, bpsToPercent, dateTime, isDetailsEditable, isEditable,
   isLabourEditable, money, STATUS_LABELS } from "@/lib/format";
+import { QtyBox } from "@/components/QtyBox";
 import { ActionForm } from "@/components/ActionForm";
 import { formatDuration } from "@/lib/dates";
 import { bookingWhen } from "@/lib/booking";
@@ -21,7 +22,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { btn, btnDanger, btnGhost, card, input, label } from "@/components/ui";
 import {
   addPart, removePart, setExemption, setLabourMode, setPartLineManufacturerWarranty,
-  setPartLinePricingTier, setPartLineTaxable, setPartLineWarranty, setTax, transition, changeStatus,
+  setPartLinePricingTier, setPartLineQty, setPartLineTaxable, setPartLineWarranty, setTax, transition, changeStatus,
 } from "../actions";
 import { describeAudit } from "./audit";
 import { DetailsEditor, NotesBox } from "./AutoSave";
@@ -383,7 +384,9 @@ export default async function WorkOrderPage({
                   )}
                 </td>
                 <td className="px-3 py-3 text-right tabular-nums">
-                  {p.qty}
+                  {mayPart && p.qty_consumed === 0 ? (
+                    <QtyBox action={setPartLineQty} fields={{ work_order_id: order.id, line_id: p.id }} qty={p.qty} />
+                  ) : p.qty}
                   <div className="mt-0.5 space-x-1 text-[11px]">
                     {p.qty_consumed > 0 && <span className="rounded bg-violet-50 px-1.5 py-0.5 text-violet-700">used {p.qty_consumed}</span>}
                     {p.qty_reserved > 0 && <span className="rounded bg-blue-50 px-1.5 py-0.5 text-blue-700">reserved {p.qty_reserved}</span>}

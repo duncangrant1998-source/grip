@@ -5,13 +5,14 @@ import { can } from "@/lib/permissions";
 import { getPurchaseOrder } from "@/lib/parts-queries";
 import { listTaxRates, searchParts } from "@/lib/queries";
 import { dateOnly, dateTime, money } from "@/lib/format";
+import { QtyBox } from "@/components/QtyBox";
 import { ActionForm } from "@/components/ActionForm";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { PoBadge } from "@/components/PoBadge";
 import { btn, btnDanger, btnGhost, card, input, label } from "@/components/ui";
 import { describePartsAudit } from "../../audit";
 import {
-  addPoLine, cancelPo, placePo, receiveDelivery, removePoLine, setPoOptions, updatePoLine,
+  addPoLine, cancelPo, placePo, receiveDelivery, removePoLine, setPoOptions, updatePoLine, setPoLineQty,
 } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -133,7 +134,7 @@ export default async function PurchaseOrderPage({
                       <ActionForm action={updatePoLine} className="flex items-center gap-2" keepAfterSuccess>
                         <input type="hidden" name="po_id" value={po.id} />
                         <input type="hidden" name="line_id" value={l.id} />
-                        <input name="qty" defaultValue={l.qty_ordered} inputMode="numeric" aria-label="Quantity" className={`${input} w-20`} />
+                        <input type="hidden" name="qty" value={l.qty_ordered} />
                         <input name="unit_cost" defaultValue={l.unit_cost} inputMode="decimal" aria-label="Unit cost" className={`${input} w-24`} />
                         <button className={btnGhost}>Update</button>
                       </ActionForm>
@@ -146,7 +147,11 @@ export default async function PurchaseOrderPage({
                   )}
                 </td>
                 <td className="px-3 py-3 text-right tabular-nums text-steel">{l.on_hand}</td>
-                <td className="px-3 py-3 text-right tabular-nums">{l.qty_ordered}</td>
+                <td className="px-3 py-3 text-right tabular-nums">
+                  {mayCancel ? (
+                    <QtyBox action={setPoLineQty} fields={{ po_id: po.id, line_id: l.id }} qty={l.qty_ordered} />
+                  ) : l.qty_ordered}
+                </td>
                 <td className={`px-3 py-3 text-right tabular-nums ${l.qty_received >= l.qty_ordered ? "text-emerald-700" : "text-steel"}`}>
                   {l.qty_received}
                 </td>

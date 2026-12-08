@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { setPurchaseOrderLineQty } from "@/lib/line-qty";
 import { inShop } from "@/lib/auth";
 import { runAction, redirect, type ActionState } from "@/lib/action";
 
@@ -92,6 +93,21 @@ export async function updatePoLine(_prev: ActionState, form: FormData): Promise<
   return runAction("purchaseOrders.manage", async (session) => {
     await inShop(session, (tx) => tx`
       SELECT grip.update_purchase_order_line(${l.line_id}, ${l.qty}, ${l.unit_cost})`);
+    refresh(l.po_id);
+  });
+}
+
+/** A line's quantity, on a draft or an order that's already placed. */
+export async function setPoLineQty(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({
+    po_id: uuid, line_id: uuid,
+    qty: z.coerce.number().int("Whole numbers only.").min(1, "Quantity must be at least 1.").max(100_000),
+  }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const l = parsed.data;
+
+  return runAction("purchaseOrders.manage", async (session) => {
+    await inShop(session, (tx) => setPurchaseOrderLineQty(tx, l.po_id, l.line_id, l.qty));
     refresh(l.po_id);
   });
 }

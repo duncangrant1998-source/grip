@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { setWorkOrderPartQty } from "@/lib/line-qty";
 import { inShop } from "@/lib/auth";
 import { runAction, redirect, type ActionState } from "@/lib/action";
 import { can, canTransition, statusChoices, type WorkOrderStatus } from "@/lib/permissions";
@@ -167,6 +168,26 @@ export async function addPart(_prev: ActionState, form: FormData): Promise<Actio
       SELECT grip.add_part_to_work_order(${p.work_order_id}, ${p.part_id}, ${p.qty},
                                          ${session.userId}, ${p.allow_backorder}, ${null},
                                          ${p.pricing_tier_id ?? null})`);
+    refresh(p.work_order_id);
+  });
+}
+
+/** A part line's quantity, typed straight onto the line. */
+export async function setPartLineQty(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({
+    work_order_id: uuid,
+    line_id: uuid,
+    qty: z.coerce.number().int("Whole numbers only.").min(1, "Quantity must be at least 1.").max(9999),
+  }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const p = parsed.data;
+
+  return runAction("workorders.addPart", async (session) => {
+    if (!(await canSeeOrder(session, p.work_order_id))) {
+      throw Object.assign(new Error("Work order not found."), { code: "P0001" });
+    }
+    await inShop(session, (tx) =>
+      setWorkOrderPartQty(tx, session.userId, p.work_order_id, p.line_id, p.qty));
     refresh(p.work_order_id);
   });
 }
