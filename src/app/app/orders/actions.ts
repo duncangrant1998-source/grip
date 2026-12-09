@@ -468,6 +468,55 @@ export async function transition(_prev: ActionState, form: FormData): Promise<Ac
   });
 }
 
+/**
+ * Move several work orders to the same next stage at once (the checkboxes on the
+ * order lists). Each order is moved on its own, through the same database function
+ * and the same permission checks as the single-order button, so one order that
+ * can't move doesn't hold back the rest.
+ */
+export async function bulkTransition(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({
+    ids: z.array(uuid).min(1, "Select at least one order.").max(200, "Select 200 orders or fewer at a time."),
+    to: z.enum(["approved", "scheduled", "in_progress", "completed", "paid", "closed", "cancelled"]),
+  }).safeParse({ ids: Array.from(new Set(form.getAll("work_order_id"))), to: form.get("to") });
+  if (!parsed.success) return bad(parsed);
+  const t = parsed.data;
+
+  return runAction("workorders.changeStatus", async (session) => {
+    if (!canTransition(session.role, t.to as WorkOrderStatus, session.extraRoles)) {
+      throw Object.assign(new Error("Your role can't move a work order to that status."), { code: "P0001" });
+    }
+    const failed: { id: string; reason: string }[] = [];
+    let moved = 0;
+    for (const id of t.ids) {
+      try {
+        if (!(await canSeeOrder(session, id))) throw new Error("Work order not found.");
+        await inShop(session, (tx) => tx`
+          SELECT grip.transition_work_order(${id}, ${t.to}::grip.work_order_status)`);
+        moved++;
+      } catch (err) {
+        const e = err as { code?: string; message?: string };
+        failed.push({ id, reason: e.code === "P0001" || e.code === "23514" || !e.code ? (e.message ?? "Not allowed.") : "Something went wrong." });
+        if (e.code && e.code !== "P0001" && e.code !== "23514") console.error("bulk transition failed:", err);
+      }
+    }
+    revalidatePath("/app/orders");
+    for (const id of t.ids) revalidatePath(`/app/orders/${id}`);
+
+    if (failed.length) {
+      const nums = await inShop(session, (tx) => tx<{ id: string; number: number }[]>`
+        SELECT id, number FROM grip.work_orders WHERE id = ANY(${failed.map((f) => f.id)}::uuid[])`);
+      const byId = new Map(nums.map((n) => [n.id, n.number]));
+      const detail = failed.slice(0, 5)
+        .map((f) => `#${byId.get(f.id) ?? "?"}: ${f.reason}`).join(" ");
+      throw Object.assign(
+        new Error(`${moved} moved, ${failed.length} couldn't be moved. ${detail}`),
+        { code: "P0001" },
+      );
+    }
+  });
+}
+
 /** The status dropdown: any status the role is offered, forwards or back. */
 export async function changeStatus(_prev: ActionState, form: FormData): Promise<ActionState> {
   const parsed = z.object({
