@@ -7,6 +7,7 @@ import { listTaxRates } from "@/lib/queries";
 import { dateOnly, money } from "@/lib/format";
 import { ActionForm } from "@/components/ActionForm";
 import { btn, card, input, label } from "@/components/ui";
+import { PagedTable } from "@/components/PagedTable";
 import { PoBadge } from "@/components/PoBadge";
 import { createPurchaseOrder } from "./actions";
 
@@ -47,37 +48,32 @@ export default async function PurchaseOrdersPage({
         ))}
       </div>
 
-      <div className={`${card} overflow-x-auto`}>
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-steel">
-            <tr>
-              <th className="px-4 py-3">PO</th>
-              <th className="px-4 py-3">Supplier</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-3 py-3 text-right">Lines</th>
-              <th className="px-3 py-3 text-right">Total</th>
-              <th className="px-4 py-3 text-right">Expected</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {orders.map((o) => (
-              <ClickRow key={o.id} href={`/app/parts/orders/${o.id}`}>
-                <td className="px-4 py-3 font-medium">
-                  <Link href={`/app/parts/orders/${o.id}`} className="hover:underline">#{o.number}</Link>
-                </td>
-                <td className="px-4 py-3">{o.supplier_name}</td>
-                <td className="px-4 py-3"><PoBadge status={o.status} /></td>
-                <td className="px-3 py-3 text-right tabular-nums">{o.lines}</td>
-                <td className="px-3 py-3 text-right tabular-nums">{money(o.total)}</td>
-                <td className="px-4 py-3 text-right text-steel">{o.expected_at ? dateOnly(o.expected_at) : ""}</td>
-              </ClickRow>
-            ))}
-            {orders.length === 0 && (
-              <tr><td colSpan={6} className="px-4 py-10 text-center text-steel">No purchase orders here.</td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      <PagedTable
+        colSpan={6}
+        empty="No purchase orders here."
+        head={
+          <tr>
+            <th className="px-4 py-3">PO</th>
+            <th className="px-4 py-3">Supplier</th>
+            <th className="px-4 py-3">Status</th>
+            <th className="px-3 py-3 text-right">Lines</th>
+            <th className="px-3 py-3 text-right">Total</th>
+            <th className="px-4 py-3 text-right">Expected</th>
+          </tr>
+        }
+        rows={orders.map((o) => (
+          <ClickRow key={o.id} href={`/app/parts/orders/${o.id}`}>
+            <td className="px-4 py-3 font-medium">
+              <Link href={`/app/parts/orders/${o.id}`} className="hover:underline">#{o.number}</Link>
+            </td>
+            <td className="px-4 py-3">{o.supplier_name}</td>
+            <td className="px-4 py-3"><PoBadge status={o.status} /></td>
+            <td className="px-3 py-3 text-right tabular-nums">{o.lines}</td>
+            <td className="px-3 py-3 text-right tabular-nums">{money(o.total)}</td>
+            <td className="px-4 py-3 text-right text-steel">{o.expected_at ? dateOnly(o.expected_at) : ""}</td>
+          </ClickRow>
+        ))}
+      />
 
       {canManage && (
         <section className={`${card} p-5`}>

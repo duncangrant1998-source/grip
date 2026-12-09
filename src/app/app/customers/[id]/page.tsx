@@ -5,6 +5,7 @@ import { can } from "@/lib/permissions";
 import { getCustomer, listPricingTiers, listTaxRates } from "@/lib/queries";
 import { EXEMPT_REASON_LABELS, date, money } from "@/lib/format";
 import { ActionForm } from "@/components/ActionForm";
+import { PagedTable } from "@/components/PagedTable";
 import { StatusBadge } from "@/components/StatusBadge";
 import { btn, btnGhost, card, input, label } from "@/components/ui";
 import { addVehicle, updateCustomer } from "../actions";
@@ -178,8 +179,9 @@ export default async function CustomerPage({
                 {isOpen && (
                   <div className="border-t border-slate-100 bg-slate-50/60 px-5 py-4">
                     {v.history.length > 0 ? (
-                      <table className="w-full text-sm">
-                        <thead className="text-left text-xs uppercase tracking-wide text-steel">
+                      <PagedTable
+                        bare colSpan={6} empty="No service history for this vehicle yet."
+                        head={
                           <tr>
                             <th className="py-1.5">Order</th>
                             <th className="py-1.5">Date</th>
@@ -188,24 +190,22 @@ export default async function CustomerPage({
                             <th className="py-1.5">Status</th>
                             <th className="py-1.5 text-right">Total</th>
                           </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-200">
-                          {v.history.map((h) => (
-                            <tr key={h.id}>
-                              <td className="py-2">
-                                <Link href={`/app/orders/${h.id}`} className="font-medium hover:underline">#{h.number}</Link>
-                              </td>
-                              <td className="py-2 text-steel">{date(h.created_at)}</td>
-                              <td className="py-2 tabular-nums text-steel">
-                                {h.mileage_in != null ? h.mileage_in.toLocaleString() : "—"}
-                              </td>
-                              <td className="max-w-xs truncate py-2 text-steel">{h.concern}</td>
-                              <td className="py-2"><StatusBadge status={h.status} /></td>
-                              <td className="py-2 text-right tabular-nums">{money(h.total)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                        }
+                        rows={v.history.map((h) => (
+                          <tr key={h.id}>
+                            <td className="py-2">
+                              <Link href={`/app/orders/${h.id}`} className="font-medium hover:underline">#{h.number}</Link>
+                            </td>
+                            <td className="py-2 text-steel">{date(h.created_at)}</td>
+                            <td className="py-2 tabular-nums text-steel">
+                              {h.mileage_in != null ? h.mileage_in.toLocaleString() : "—"}
+                            </td>
+                            <td className="max-w-xs truncate py-2 text-steel">{h.concern}</td>
+                            <td className="py-2"><StatusBadge status={h.status} /></td>
+                            <td className="py-2 text-right tabular-nums">{money(h.total)}</td>
+                          </tr>
+                        ))}
+                      />
                     ) : (
                       <p className="text-sm text-steel">No service history for this vehicle yet.</p>
                     )}

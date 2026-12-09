@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PagedTable } from "@/components/PagedTable";
 import { ClickRow } from "@/components/ClickRow";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth";
@@ -112,43 +113,36 @@ export default async function CustomersPage({
         </section>
       )}
 
-      <div className={`${card} overflow-x-auto`}>
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-steel">
-            <tr>
-              <th className="px-4 py-3">Customer</th>
-              <th className="px-4 py-3">Email</th>
-              <th className="px-4 py-3">Phone</th>
-              <th className="px-4 py-3">Address</th>
-              <th className="px-4 py-3 text-right">Vehicles</th>
-              <th className="px-4 py-3 text-right">Open orders</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {customers.map((c) => (
-              <ClickRow key={c.id} href={`/app/customers/${c.id}`}>
-                <td className="px-4 py-3 font-medium">
-                  <Link href={`/app/customers/${c.id}`} className="hover:underline">{c.display_name}</Link>
-                </td>
-                <td className="px-4 py-3 text-steel">{c.email ?? "—"}</td>
-                <td className="whitespace-nowrap px-4 py-3 text-steel">{c.phone ?? "—"}</td>
-                <td className="max-w-xs truncate px-4 py-3 text-steel">{c.address ?? "—"}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{c.vehicles}</td>
-                <td className="px-4 py-3 text-right tabular-nums">
-                  {Number(c.open_orders) > 0
-                    ? <span className="font-medium">{c.open_orders}</span>
-                    : <span className="text-steel">0</span>}
-                </td>
-              </ClickRow>
-            ))}
-            {customers.length === 0 && (
-              <tr><td colSpan={6} className="px-4 py-8 text-center text-steel">
-                {q ? "No customers match that search." : "No customers yet."}
-              </td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      <PagedTable
+        colSpan={6}
+        empty={q ? "No customers match that search." : "No customers yet."}
+        head={
+          <tr>
+            <th className="px-4 py-3">Customer</th>
+            <th className="px-4 py-3">Email</th>
+            <th className="px-4 py-3">Phone</th>
+            <th className="px-4 py-3">Address</th>
+            <th className="px-4 py-3 text-right">Vehicles</th>
+            <th className="px-4 py-3 text-right">Open orders</th>
+          </tr>
+        }
+        rows={customers.map((c) => (
+          <ClickRow key={c.id} href={`/app/customers/${c.id}`}>
+            <td className="px-4 py-3 font-medium">
+              <Link href={`/app/customers/${c.id}`} className="hover:underline">{c.display_name}</Link>
+            </td>
+            <td className="px-4 py-3 text-steel">{c.email ?? "—"}</td>
+            <td className="whitespace-nowrap px-4 py-3 text-steel">{c.phone ?? "—"}</td>
+            <td className="max-w-xs truncate px-4 py-3 text-steel">{c.address ?? "—"}</td>
+            <td className="px-4 py-3 text-right tabular-nums">{c.vehicles}</td>
+            <td className="px-4 py-3 text-right tabular-nums">
+              {Number(c.open_orders) > 0
+                ? <span className="font-medium">{c.open_orders}</span>
+                : <span className="text-steel">0</span>}
+            </td>
+          </ClickRow>
+        ))}
+      />
     </div>
   );
 }
