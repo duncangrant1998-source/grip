@@ -46,9 +46,15 @@ export type OrderRow = {
   vehicle: string; vin: string | null;
 };
 
+/** One list per stage; only "all" mixes stages together. */
+export const ORDER_SCOPES = [
+  "quotes", "approved", "scheduled", "in_progress", "completed", "paid", "closed", "cancelled", "all",
+] as const;
+export type OrderScope = (typeof ORDER_SCOPES)[number];
+
 export function listOrders(
   session: Session,
-  opts: { scope: "quotes" | "open" | "closed" | "all"; q?: string },
+  opts: { scope: OrderScope; q?: string },
 ) {
   return inShop(session, (tx) => tx<OrderRow[]>`
     SELECT w.id, w.number, w.status, w.concern, w.total, w.updated_at,
@@ -59,13 +65,9 @@ export function listOrders(
     JOIN grip.customers c ON c.id = w.customer_id
     JOIN grip.vehicles  v ON v.id = w.vehicle_id
     WHERE true
-      ${opts.scope === "quotes"
-        ? tx`AND w.status = 'quote'`
-        : opts.scope === "open"
-        ? tx`AND w.status IN ('approved', 'scheduled', 'in_progress', 'completed', 'paid')`
-        : opts.scope === "closed"
-          ? tx`AND w.status IN ('closed', 'cancelled')`
-          : tx``}
+      ${opts.scope === "all"
+        ? tx``
+        : tx`AND w.status = ${opts.scope === "quotes" ? "quote" : opts.scope}::grip.work_order_status`}
       ${opts.q
         ? tx`AND (w.number::text = ${opts.q}
                   OR c.display_name ILIKE ${"%" + opts.q + "%"}

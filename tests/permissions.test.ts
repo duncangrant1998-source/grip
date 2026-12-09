@@ -62,11 +62,9 @@ describe("who can steer a work order's lifecycle", () => {
     }
   });
 
-  test("technicians can start and finish a job, nothing else", async () => {
+  test("technicians cannot move an order to any stage", async () => {
     const { canTransition } = await import("../src/lib/permissions");
-    expect(canTransition("technician", "in_progress")).toBe(true);
-    expect(canTransition("technician", "completed")).toBe(true);
-    for (const to of ["approved", "scheduled", "paid", "closed", "cancelled"] as const) {
+    for (const to of ["approved", "scheduled", "in_progress", "completed", "paid", "closed", "cancelled"] as const) {
       expect(canTransition("technician", to)).toBe(false);
     }
   });
@@ -120,14 +118,16 @@ describe("admin-granted extra roles", () => {
     expect(departmentsFor("technician", ["parts_advisor"])).toEqual(["service", "parts"]);
   });
 
-  test("being also ticked for service advisor lets a technician move a work order fully, not just their own jobs", async () => {
+  test("being also ticked for service advisor lets a technician move a work order", async () => {
     const { canTransition } = await import("../src/lib/permissions");
+    expect(canTransition("technician", "completed")).toBe(false);
+    expect(canTransition("technician", "completed", ["service_advisor"])).toBe(true);
     expect(canTransition("technician", "paid")).toBe(false);
     expect(canTransition("technician", "paid", ["service_advisor"])).toBe(true);
     expect(canTransition("technician", "cancelled", ["service_advisor"])).toBe(true);
   });
 
-  test("being also ticked for shop admin lifts the technician's own-job limit too", async () => {
+  test("being also ticked for shop admin lets a technician move orders too", async () => {
     const { canTransition } = await import("../src/lib/permissions");
     expect(canTransition("technician", "paid", ["shop_admin"])).toBe(true);
   });

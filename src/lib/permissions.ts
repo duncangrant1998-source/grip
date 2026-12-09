@@ -64,8 +64,7 @@ const MATRIX: Record<Role, ReadonlySet<Action>> = {
     "appointments.view",       // own only — narrowed at query time
     "workorders.view",         // own only
     "workorders.addLabour",    // own only
-    "workorders.changeStatus", // to in_progress / completed only
-    "timeclock.own",
+    "timeclock.own",           // no workorders.changeStatus: only the service desk moves an order
   ]),
 
   // The parts counter opens work orders and serves walk-ins, so it needs to
@@ -100,11 +99,12 @@ export type WorkOrderStatus =
  * decides which moves are *legal* (e.g. you cannot pay a quote); this decides
  * who is allowed to press the button.
  *
- * Technicians run the job — start it, finish it — but approving, scheduling,
- * taking payment, closing and cancelling stay at the service desk. Finishing a
- * job issues its invoice, so the technician's "complete" is the one invoice
- * step they hold. The parts desk contributes lines to the order but does not
- * steer its lifecycle.
+ * Only the service desk (service advisor, shop admin) moves an order through
+ * its stages. Technicians do the work but never steer the lifecycle — the
+ * advisor can't adjust pricing or customer notes until the technician has
+ * finished, so the advisor is the one who completes the order. The parts desk
+ * contributes lines but does not steer it either. Paying and closing also need
+ * the invoicing permission.
  */
 export function canTransition(
   role: Role,
@@ -112,13 +112,6 @@ export function canTransition(
   extraRoles: readonly Role[] = [],
 ): boolean {
   if (!can(role, "workorders.changeStatus", extraRoles)) return false;
-  // Narrow (own-job-only) movement applies only if every role in play that
-  // grants workorders.changeStatus at all is the technician role itself —
-  // being also ticked for service advisor or shop admin lifts the limit.
-  const grantors = [role, ...extraRoles].filter((r) => MATRIX[r].has("workorders.changeStatus"));
-  if (grantors.every((r) => r === "technician")) {
-    return to === "in_progress" || to === "completed";
-  }
   if (to === "paid" || to === "closed") return can(role, "workorders.invoice", extraRoles);
   return true;
 }
@@ -128,10 +121,8 @@ const ALL_STATUSES: readonly WorkOrderStatus[] =
 
 /**
  * The statuses the dropdown offers for an order that is currently `from`,
- * forwards or back. A technician working alone may only move a job between
- * approved, scheduled, in progress and completed. Pulling an order back out of
- * completed (which withdraws its invoice), paid or closed needs the invoicing
- * permission.
+ * forwards or back. Pulling an order back out of completed (which withdraws its
+ * invoice), paid or closed needs the invoicing permission.
  */
 export function statusChoices(
   role: Role,
@@ -139,10 +130,6 @@ export function statusChoices(
   extraRoles: readonly Role[] = [],
 ): WorkOrderStatus[] {
   if (!can(role, "workorders.changeStatus", extraRoles)) return [];
-  const technicianOnly = [role, ...extraRoles]
-    .filter((r) => MATRIX[r].has("workorders.changeStatus"))
-    .every((r) => r === "technician");
-  if (technicianOnly && !["approved", "scheduled", "in_progress"].includes(from)) return [];
   if (["completed", "paid", "closed"].includes(from) && !can(role, "workorders.invoice", extraRoles)) return [];
   return ALL_STATUSES.filter((to) => to !== from && canTransition(role, to, extraRoles));
 }

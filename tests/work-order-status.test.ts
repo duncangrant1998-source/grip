@@ -145,10 +145,11 @@ describe("set_work_order_status", () => {
   });
 
   test("who is offered what", () => {
-    expect(statusChoices("technician", "scheduled")).toEqual(["in_progress", "completed"]);
-    expect(statusChoices("technician", "in_progress")).toEqual(["completed"]);
-    // Pulling an order out of completed withdraws its invoice: not a technician's call.
-    expect(statusChoices("technician", "completed")).toEqual([]);
+    // Technicians never move an order, whatever stage it is in.
+    for (const from of ["quote", "approved", "scheduled", "in_progress", "completed", "paid", "closed"] as const) {
+      expect(statusChoices("technician", from)).toEqual([]);
+    }
+    expect(statusChoices("technician", "in_progress", ["service_advisor"])).toContain("completed");
     expect(statusChoices("technician", "paid")).toEqual([]);
     expect(statusChoices("service_advisor", "paid")).toContain("quote");
     expect(statusChoices("service_advisor", "closed")).toContain("scheduled");

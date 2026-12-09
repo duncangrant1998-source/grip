@@ -1,7 +1,22 @@
 import { can, type Role } from "@/lib/permissions";
 import { SideNavList } from "@/components/SideNavList";
 
-export type ServiceTab = "schedule" | "quotes" | "open" | "closed" | "shortcuts";
+import type { OrderScope } from "@/lib/queries";
+
+export type ServiceTab = "schedule" | OrderScope | "shortcuts";
+
+/** Every stage has its own tab; "All Orders" is the only list that mixes them. */
+const ORDER_TABS: { key: OrderScope; label: string }[] = [
+  { key: "quotes", label: "Quotes" },
+  { key: "approved", label: "Approved" },
+  { key: "scheduled", label: "Scheduled" },
+  { key: "in_progress", label: "In Progress" },
+  { key: "completed", label: "Completed" },
+  { key: "paid", label: "Paid" },
+  { key: "closed", label: "Closed" },
+  { key: "cancelled", label: "Cancelled" },
+  { key: "all", label: "All Orders" },
+];
 
 /** The service department's tabs. Server component: the active tab is passed in. */
 export function ServiceNav({
@@ -16,11 +31,7 @@ export function ServiceNav({
   const tabs: { key: ServiceTab; href: string; label: string }[] = [];
   if (can(role, "appointments.view", extraRoles)) tabs.push({ key: "schedule", href: "/app/schedule", label: "Schedule" });
   if (can(role, "workorders.view", extraRoles)) {
-    tabs.push(
-      { key: "quotes", href: "/app/orders?scope=quotes", label: "Quotes" },
-      { key: "open", href: "/app/orders?scope=open", label: "Open orders" },
-      { key: "closed", href: "/app/orders?scope=closed", label: "Closed orders" },
-    );
+    for (const t of ORDER_TABS) tabs.push({ key: t.key, href: `/app/orders?scope=${t.key}`, label: t.label });
   }
   if (can(role, "shortcuts.manage", extraRoles)) tabs.push({ key: "shortcuts", href: "/app/shortcuts", label: "Shortcuts" });
 

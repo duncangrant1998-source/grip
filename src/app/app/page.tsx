@@ -29,10 +29,10 @@ export default async function Dashboard({
     : 0;
 
   const stats = await inShop(session, async (tx) => {
-    // Technicians count only their own jobs and appointments. Matches the
-    // "open" scope on /app/orders exactly — approved, scheduled, in the bay,
-    // or finished and waiting to be paid or closed. Quotes are tracked separately,
-    // on their own tab, so they don't inflate this count.
+    // Technicians count only their own jobs and appointments. Counts orders that
+    // are approved, scheduled, in the bay, or finished and waiting to be paid or
+    // closed. Quotes are tracked separately, on their own tab, so they don't
+    // inflate this count.
     const [openOrders] = await tx<{ n: string }[]>`
       SELECT count(*) AS n FROM grip.work_orders w
       WHERE w.status IN ('approved', 'scheduled', 'in_progress', 'completed', 'paid') ${visibleOrders(tx, session)}`;

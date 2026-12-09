@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth";
 import { can, canTransition, type WorkOrderStatus } from "@/lib/permissions";
-import { listOrders } from "@/lib/queries";
+import { listOrders, ORDER_SCOPES, type OrderScope } from "@/lib/queries";
 import { dateTime, money } from "@/lib/format";
 import { ActionForm } from "@/components/ActionForm";
 import { ClickRow } from "@/components/ClickRow";
@@ -15,14 +15,17 @@ import { transition } from "./actions";
 
 export const dynamic = "force-dynamic";
 
-const SCOPES = {
+const SCOPES: Record<OrderScope, { title: string; blurb: string }> = {
   quotes: { title: "Quotes", blurb: "Waiting for the customer to approve." },
-  open: { title: "Open orders", blurb: "Approved, scheduled, in the bay, or finished and waiting to be paid or closed." },
-  closed: { title: "Closed orders", blurb: "Closed or cancelled." },
-  all: { title: "All work orders", blurb: "" },
-} as const;
-type Scope = keyof typeof SCOPES;
-
+  approved: { title: "Approved", blurb: "Approved by the customer, not yet booked in." },
+  scheduled: { title: "Scheduled", blurb: "Booked in, waiting for the vehicle." },
+  in_progress: { title: "In Progress", blurb: "In the bay now." },
+  completed: { title: "Completed", blurb: "Finished and invoiced, waiting for payment." },
+  paid: { title: "Paid", blurb: "Paid, waiting to be closed." },
+  closed: { title: "Closed", blurb: "Paid and filed away." },
+  cancelled: { title: "Cancelled", blurb: "Cancelled orders." },
+  all: { title: "All Orders", blurb: "Every work order, in every stage." },
+};
 // The one button a row offers: move the job to its next stage.
 const NEXT_STEP: Record<string, { to: WorkOrderStatus; label: string } | undefined> = {
   quote: { to: "approved", label: "Approve" },
@@ -42,7 +45,7 @@ export default async function OrdersPage({
   if (!can(session.role, "workorders.view", session.extraRoles)) redirect("/app?denied=orders");
 
   const sp = await searchParams;
-  const scope: Scope = sp.scope && sp.scope in SCOPES ? (sp.scope as Scope) : "open";
+  const scope: OrderScope = (ORDER_SCOPES as readonly string[]).includes(sp.scope ?? "") ? (sp.scope as OrderScope) : "all";
   const q = (sp.q ?? "").trim();
 
   const orders = await listOrders(session, { scope, q });
@@ -53,7 +56,7 @@ export default async function OrdersPage({
     <SectionShell
       nav={
         showTabs ? (
-          <ServiceNav role={session.role} extraRoles={session.extraRoles} active={scope === "all" ? "open" : scope} />
+          <ServiceNav role={session.role} extraRoles={session.extraRoles} active={scope} />
         ) : undefined
       }
     >

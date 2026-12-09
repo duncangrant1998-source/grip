@@ -140,6 +140,12 @@ the dropdown, which can also move back).
   trigger watches `appointment_id`), and falls back to **approved** if the
   booking is cancelled. It can also be chosen by hand, and a job with no booking
   can skip it and go straight from approved to in progress.
+- Only the service desk (service advisor, shop admin) moves an order between
+  stages; technicians and the parts desk never do. The advisor can't adjust
+  pricing or customer notes until the technician has finished the job.
+- Each stage has its own list in the Service tabs (Quotes, Approved, Scheduled,
+  In Progress, Completed, Paid, Closed, Cancelled); only **All Orders** mixes
+  stages together.
 - **Completed** is the invoice moment: the exempt-reason rule is enforced, parts
   leave the shelf, the order locks, `invoiced_at` is stamped, and revenue is
   counted in reports.
@@ -345,7 +351,7 @@ Five roles. A user has exactly one, plus the orthogonal platform-admin flag.
 | Create work order | ✅ | — | ✅ | ✅ | ✅ |
 | Add **labour** line | ✅ | own only | — | ✅ | ✅ |
 | Add **part** line | ✅ | — | ✅ | ✅ | ✅ |
-| Change WO status | ✅ | to `in_progress`/`completed` | — | ✅ | ✅ |
+| Change WO status | ✅ | — | — | ✅ | ✅ |
 | Convert quote → invoice | ✅ | — | — | ✅ | ✅ |
 | View part **cost** | — | — | ✅ | ✅ | ✅ |
 | Edit inventory / receive PO | — | — | ✅ | ✅ | ✅ |
