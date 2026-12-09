@@ -33,6 +33,8 @@ import { CheckinPhotos } from "./CheckinPhotos";
 import { PartPriceCells } from "./PartPriceCells";
 import { PartWarrantyForm } from "./PartWarrantyForm";
 
+import { PagedTable } from "@/components/PagedTable";
+import { num } from "@/lib/sort";
 export const dynamic = "force-dynamic";
 
 /** Dropdown value standing for "price typed by hand" — never sent as a tier. */
@@ -264,19 +266,14 @@ export default async function WorkOrderPage({
           </span>
         </div>
 
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase tracking-wide text-steel">
-            <tr>
-              <th className="px-5 py-2">Work</th>
-              <th className="px-3 py-2 text-right">Billed hrs</th>
-              <th className="px-3 py-2 text-right">Actual hrs</th>
-              <th className="px-3 py-2 text-right">Rate</th>
-              <th className="px-3 py-2 text-right">Amount</th>
-              <th className="px-5 py-2">Added / edited by</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {labour.map((l) => (
+        <PagedTable
+          columns={[{key:"work",label:"Work",className:"px-5 py-2"},{key:"billed",label:"Billed hrs",align:"right",className:"px-3 py-2"},{key:"actual",label:"Actual hrs",align:"right",className:"px-3 py-2"},{key:"rate",label:"Rate",align:"right",className:"px-3 py-2"},{key:"amount",label:"Amount",align:"right",className:"px-3 py-2"},{key:"by",label:"Added / edited by",className:"px-5 py-2"}]}
+          sortValues={labour.map((l) => ({ work: l.description, billed: num(l.billed_hours), actual: num(l.actual_hours), rate: num(l.rate), amount: l.is_warranty ? 0 : Number(l.billed_hours) * Number(l.rate), by: l.edited_by ?? l.added_by }))}
+          colSpan={6}
+          empty="No labour yet."
+          bare
+          paged={false}
+          rows={labour.map((l) => (
               <LabourRow
                 key={l.id}
                 orderId={order.id}
@@ -292,11 +289,7 @@ export default async function WorkOrderPage({
                 techs={techs}
               />
             ))}
-            {labour.length === 0 && (
-              <tr><td colSpan={6} className="px-5 py-6 text-center text-steel">No labour yet.</td></tr>
-            )}
-          </tbody>
-        </table>
+        />
 
         {mayLabour && (
           <AddLabourForm
@@ -322,20 +315,14 @@ export default async function WorkOrderPage({
           <h2 className="font-semibold">Parts</h2>
         </div>
 
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase tracking-wide text-steel">
-            <tr>
-              <th className="px-5 py-2">Part</th>
-              <th className="px-3 py-2 text-right">Qty</th>
-              <th className="px-3 py-2 text-right">Price</th>
-              {showCost && <th className="px-3 py-2 text-right">Cost</th>}
-              <th className="px-3 py-2 text-right">Amount</th>
-              <th className="px-5 py-2">Added by</th>
-              {mayPart && <th className="px-3 py-2"></th>}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {parts.map((p) => (
+        <PagedTable
+          columns={[{key:"part",label:"Part",className:"px-5 py-2"},{key:"qty",label:"Qty",align:"right",className:"px-3 py-2"},{key:"price",label:"Price",align:"right",className:"px-3 py-2"},...(showCost ? [{key:"cost",label:"Cost",align:"right",className:"px-3 py-2"}] : []),{key:"amount",label:"Amount",align:"right",className:"px-3 py-2"},{key:"by",label:"Added by",className:"px-5 py-2"},...(mayPart ? [{key:"action",label:"Action",sortable:false,className:"px-3 py-2"}] : [])]}
+          sortValues={parts.map((p) => ({ part: p.description, qty: p.qty, price: num(p.unit_price), cost: num(p.unit_cost), amount: p.is_warranty ? 0 : p.qty * Number(p.unit_price), by: p.edited_by ?? p.added_by }))}
+          colSpan={(showCost ? 6 : 5) + (mayPart ? 1 : 0)}
+          empty="No parts yet."
+          bare
+          paged={false}
+          rows={parts.map((p) => (
               <tr key={p.id} className="align-top">
                 <td className="px-5 py-3">
                   <div className="font-medium">
@@ -418,11 +405,7 @@ export default async function WorkOrderPage({
                 )}
               </tr>
             ))}
-            {parts.length === 0 && (
-              <tr><td colSpan={(showCost ? 6 : 5) + (mayPart ? 1 : 0)} className="px-5 py-6 text-center text-steel">No parts yet.</td></tr>
-            )}
-          </tbody>
-        </table>
+        />
 
         {mayPart && (
           <div className="space-y-3 border-t border-slate-100 bg-slate-50 p-4">

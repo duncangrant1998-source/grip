@@ -5,6 +5,8 @@ import { ActionForm } from "@/components/ActionForm";
 import { btn, btnDanger, btnGhost, card, input, label } from "@/components/ui";
 import { addBay, deleteBay, updateBay } from "../actions";
 
+import { SortableList } from "@/components/SortableList";
+import { num } from "@/lib/sort";
 export const dynamic = "force-dynamic";
 
 export default async function BaysPage() {
@@ -25,8 +27,13 @@ export default async function BaysPage() {
         </p>
       </div>
 
-      <div className={`${card} divide-y divide-slate-100`}>
-        {bays.map((b) => (
+      <SortableList
+        as="div"
+        className={`${card} divide-y divide-slate-100`}
+        fields={[{key:"name",label:"Name"},{key:"inUse",label:"In Use"},{key:"appointments",label:"Appointments"},{key:"upcoming",label:"Upcoming"}]}
+        sortValues={bays.map((b) => ({ name: b.name, inUse: b.is_active ? 0 : 1, appointments: num(b.appointments), upcoming: num(b.upcoming) }))}
+        empty={<p className="p-6 text-center text-sm text-steel">No bays yet. Add one for each lift or stall you book work into.</p>}
+        items={bays.map((b) => (
           <div key={b.id} className={`flex flex-wrap items-center gap-3 px-5 py-3 ${b.is_active ? "" : "bg-slate-50"}`}>
             <ActionForm action={updateBay} className="flex flex-wrap items-center gap-3" keepAfterSuccess>
               <input type="hidden" name="id" value={b.id} />
@@ -58,12 +65,7 @@ export default async function BaysPage() {
             </div>
           </div>
         ))}
-        {bays.length === 0 && (
-          <p className="p-6 text-center text-sm text-steel">
-            No bays yet. Add one for each lift or stall you book work into.
-          </p>
-        )}
-      </div>
+      />
 
       <ActionForm action={addBay} className={`${card} flex items-end gap-3 p-5`}>
         <div className="flex-1">

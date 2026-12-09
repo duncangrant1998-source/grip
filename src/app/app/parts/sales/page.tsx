@@ -6,6 +6,7 @@ import { listCounterSales } from "@/lib/parts-queries";
 import { dateTime, money } from "@/lib/format";
 import { ActionForm } from "@/components/ActionForm";
 import { PagedTable } from "@/components/PagedTable";
+import { num, ts } from "@/lib/sort";
 import { PoBadge } from "@/components/PoBadge";
 import { btn, card, input, label } from "@/components/ui";
 import { startSale } from "./actions";
@@ -60,16 +61,18 @@ export default async function SalesPage({
       <PagedTable
         colSpan={6}
         empty="No sales here yet."
-        head={
-          <tr>
-            <th className="px-4 py-3">Sale</th>
-            <th className="px-4 py-3">Customer</th>
-            <th className="px-4 py-3">Status</th>
-            <th className="px-4 py-3">Sold by</th>
-            <th className="px-3 py-3 text-right">Total</th>
-            <th className="px-4 py-3 text-right">Started</th>
-          </tr>
-        }
+        columns={[
+          { key: "number", label: "Sale" },
+          { key: "customer", label: "Customer" },
+          { key: "status", label: "Status" },
+          { key: "soldBy", label: "Sold by" },
+          { key: "total", label: "Total", align: "right", className: "px-3 py-3" },
+          { key: "started", label: "Started", align: "right" },
+        ]}
+        sortValues={sales.map((s) => ({
+          number: s.number, customer: s.customer_name, status: s.status, soldBy: s.sold_by,
+          total: num(s.total), started: ts(s.created_at),
+        }))}
         rows={sales.map((s) => (
           <ClickRow key={s.id} href={`/app/parts/sales/${s.id}`}>
             <td className="px-4 py-3 font-medium">

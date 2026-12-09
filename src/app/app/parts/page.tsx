@@ -12,6 +12,8 @@ import { btn, btnGhost, card, input } from "@/components/ui";
 import { createPart } from "./actions";
 import { PartFields } from "./PartFields";
 
+import { PagedTable } from "@/components/PagedTable";
+import { num } from "@/lib/sort";
 export const dynamic = "force-dynamic";
 
 const VIEWS: { key: PartView; label: string }[] = [
@@ -85,7 +87,6 @@ export default async function InventoryPage({
   ];
 
   const colSpan = showCost ? 9 : 8;
-  let lastGroup: string | null = null;
 
   return (
     <div className="space-y-6">
@@ -208,35 +209,34 @@ export default async function InventoryPage({
       {vinError && <p role="alert" className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-800">{vinError}</p>}
 
       <div className={`${card} overflow-x-auto`}>
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-steel">
-            <tr>
-              <th className="px-4 py-3">SKU</th>
-              <th className="px-4 py-3">Description</th>
-              <th className="px-4 py-3">Bin</th>
-              <th className="px-3 py-3 text-right">On hand</th>
-              <th className="px-3 py-3 text-right">Reserved</th>
-              <th className="px-3 py-3 text-right">Available</th>
-              <th className="px-3 py-3 text-right">On order</th>
-              {showCost && <th className="px-3 py-3 text-right">Cost</th>}
-              <th className="px-3 py-3 text-right">Price</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {parts.map((p) => {
-              const low = p.reorder_point > 0 && p.available <= p.reorder_point;
-              const group = [p.category ?? "Uncategorised", p.subcategory].filter(Boolean).join(" › ");
-              const header = group !== lastGroup;
-              lastGroup = group;
-              return [
-                header && (
-                  <tr key={`g-${group}`} className="bg-slate-50/70">
-                    <td colSpan={colSpan} className="px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-steel">
-                      {group}
-                    </td>
-                  </tr>
-                ),
-                <ClickRow key={p.id} href={`/app/parts/${p.id}`}>
+        <PagedTable
+        bare
+        shaded
+        paged={false}
+        colSpan={colSpan}
+        empty={q || cat || view !== "all"
+                  ? "No parts match."
+                  : canEdit ? "No parts yet — use Add a part above." : "No parts yet."}
+        columns={[
+          { key: "sku", label: "SKU" },
+          { key: "description", label: "Description" },
+          { key: "bin", label: "Bin" },
+          { key: "onHand", label: "On hand", align: "right", className: "px-3 py-3" },
+          { key: "reserved", label: "Reserved", align: "right", className: "px-3 py-3" },
+          { key: "available", label: "Available", align: "right", className: "px-3 py-3" },
+          { key: "onOrder", label: "On order", align: "right", className: "px-3 py-3" },
+          ...(showCost ? [{ key: "cost", label: "Cost", align: "right" as const, className: "px-3 py-3" }] : []),
+          { key: "price", label: "Price", align: "right", className: "px-3 py-3" },
+        ]}
+        sortValues={parts.map((p) => ({
+          sku: p.sku, description: p.description, bin: p.bin_location, onHand: p.on_hand, reserved: p.reserved,
+          available: p.available, onOrder: p.on_order, cost: num(p.unit_cost), price: num(p.unit_price),
+        }))}
+        groups={parts.map((p) => [p.category ?? "Uncategorised", p.subcategory].filter(Boolean).join(" › "))}
+        rows={parts.map((p) => {
+          const low = p.reorder_point > 0 && p.available <= p.reorder_point;
+          return (
+            <ClickRow key={p.id} href={`/app/parts/${p.id}`}>
                   <td className="px-4 py-2.5 font-mono text-xs">
                     <Link href={`/app/parts/${p.id}`} className="font-semibold hover:underline">{p.sku}</Link>
                   </td>
@@ -256,18 +256,10 @@ export default async function InventoryPage({
                   <td className="px-3 py-2.5 text-right tabular-nums text-steel">{p.on_order || ""}</td>
                   {showCost && <td className="px-3 py-2.5 text-right tabular-nums text-steel">{money(p.unit_cost)}</td>}
                   <td className="px-3 py-2.5 text-right tabular-nums">{money(p.unit_price)}</td>
-                </ClickRow>,
-              ];
-            })}
-            {parts.length === 0 && (
-              <tr><td colSpan={colSpan} className="px-4 py-10 text-center text-steel">
-                {q || cat || view !== "all"
-                  ? "No parts match."
-                  : canEdit ? "No parts yet — use Add a part above." : "No parts yet."}
-              </td></tr>
-            )}
-          </tbody>
-        </table>
+                </ClickRow>
+          );
+        })}
+      />
       </div>
     </div>
   );

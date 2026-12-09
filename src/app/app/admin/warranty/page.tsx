@@ -5,6 +5,8 @@ import {
 import { card } from "@/components/ui";
 import { dateTime, money } from "@/lib/format";
 
+import { PagedTable } from "@/components/PagedTable";
+import { num, ts } from "@/lib/sort";
 export const dynamic = "force-dynamic";
 
 /**
@@ -37,16 +39,14 @@ export default async function WarrantyMetricsPage() {
           {byPart.length === 0 ? (
             <p className="px-5 py-4 text-sm text-steel">No part has been warrantied yet.</p>
           ) : (
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs uppercase tracking-wide text-steel">
-                <tr>
-                  <th className="px-5 py-2">Part</th>
-                  <th className="px-3 py-2 text-right">Claims</th>
-                  <th className="px-3 py-2 text-right">Cost to shop</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {byPart.map((p) => (
+            <PagedTable
+              columns={[{key:"part",label:"Part",className:"px-5 py-2"},{key:"claims",label:"Claims",align:"right",className:"px-3 py-2"},{key:"cost",label:"Cost to shop",align:"right",className:"px-3 py-2"}]}
+              sortValues={byPart.map((p) => ({ part: `${p.part_description ?? "Deleted part"} ${p.part_sku ?? ""}`.trim(), claims: num(p.claims), cost: num(p.total_cost) }))}
+              colSpan={3}
+              empty="No part has been warrantied yet."
+              bare
+              paged={false}
+              rows={byPart.map((p) => (
                   <tr key={p.part_id}>
                     <td className="px-5 py-2.5">
                       <div className="font-medium">{p.part_description ?? "Deleted part"}</div>
@@ -58,8 +58,7 @@ export default async function WarrantyMetricsPage() {
                     <td className="px-3 py-2.5 text-right tabular-nums">{money(p.total_cost)}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+            />
           )}
         </section>
 
@@ -68,24 +67,21 @@ export default async function WarrantyMetricsPage() {
           {byTech.length === 0 ? (
             <p className="px-5 py-4 text-sm text-steel">No technician has a warranty claim on record yet.</p>
           ) : (
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs uppercase tracking-wide text-steel">
-                <tr>
-                  <th className="px-5 py-2">Technician</th>
-                  <th className="px-3 py-2 text-right">Claims</th>
-                  <th className="px-3 py-2 text-right">Cost to shop</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {byTech.map((t) => (
+            <PagedTable
+              columns={[{key:"tech",label:"Technician",className:"px-5 py-2"},{key:"claims",label:"Claims",align:"right",className:"px-3 py-2"},{key:"cost",label:"Cost to shop",align:"right",className:"px-3 py-2"}]}
+              sortValues={byTech.map((t) => ({ tech: t.tech_name ?? "Former employee", claims: num(t.claims), cost: num(t.total_cost) }))}
+              colSpan={3}
+              empty="No technician has a warranty claim on record yet."
+              bare
+              paged={false}
+              rows={byTech.map((t) => (
                   <tr key={t.tech_id}>
                     <td className="px-5 py-2.5 font-medium">{t.tech_name ?? "Former employee"}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{t.claims}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{money(t.total_cost)}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+            />
           )}
         </section>
       </div>
@@ -95,19 +91,14 @@ export default async function WarrantyMetricsPage() {
         {claims.length === 0 ? (
           <p className="px-5 py-4 text-sm text-steel">Nothing has been marked warranty yet.</p>
         ) : (
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs uppercase tracking-wide text-steel">
-              <tr>
-                <th className="px-5 py-2">Work order</th>
-                <th className="px-3 py-2">What</th>
-                <th className="px-3 py-2">Technician</th>
-                <th className="px-3 py-2 text-right">Cost</th>
-                <th className="px-3 py-2">Note</th>
-                <th className="px-5 py-2">When</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {claims.map((c) => (
+          <PagedTable
+            columns={[{key:"order",label:"Work order",className:"px-5 py-2"},{key:"what",label:"What",className:"px-3 py-2"},{key:"tech",label:"Technician",className:"px-3 py-2"},{key:"cost",label:"Cost",align:"right",className:"px-3 py-2"},{key:"note",label:"Note",className:"px-3 py-2"},{key:"when",label:"When",className:"px-5 py-2"}]}
+            sortValues={claims.map((c) => ({ order: num(c.work_order_number), what: c.kind === "part" ? (c.part_description ?? "Part") : "Labour", tech: c.tech_name, cost: num(c.cost), note: c.note, when: ts(c.created_at) }))}
+            colSpan={6}
+            empty="Nothing has been marked warranty yet."
+            bare
+            paged={false}
+            rows={claims.map((c) => (
                 <tr key={c.id}>
                   <td className="px-5 py-2.5">
                     <a href={`/app/orders/${c.work_order_id}`} className="font-medium text-shop hover:underline">
@@ -124,8 +115,7 @@ export default async function WarrantyMetricsPage() {
                   <td className="px-5 py-2.5 text-xs text-steel">{dateTime(c.created_at)}</td>
                 </tr>
               ))}
-            </tbody>
-          </table>
+          />
         )}
       </section>
     </div>

@@ -11,6 +11,7 @@ import { btn, btnGhost, card, input, label } from "@/components/ui";
 import { addShiftOnDay, addShifts, deleteShift } from "../actions";
 import { ShiftCalendar } from "./ShiftCalendar";
 
+import { PagedTable } from "@/components/PagedTable";
 export const dynamic = "force-dynamic";
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -136,20 +137,16 @@ export default async function ShiftsPage({
       </form>
 
       <div className={`${card} overflow-x-auto`}>
-        <table className="w-full min-w-[860px] text-sm">
-          <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-steel">
-            <tr>
-              <th className="px-4 py-3">Staff</th>
-              {days.map((d) => (
-                <th key={d} className={`px-2 py-3 ${d === ctx.today ? "text-shop" : ""}`}>
-                  {formatDayName(d)} <span className="font-normal">{formatMonthDay(d)}</span>
-                </th>
-              ))}
-              <th className="px-3 py-3 text-right">Hours</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {people.map((p) => (
+        <PagedTable
+          columns={[{key:"staff",label:"Staff"},...days.map((d) => ({ key: d, label: `${formatDayName(d)} ${formatMonthDay(d)}`, labelNode: <>{formatDayName(d)} <span className="font-normal">{formatMonthDay(d)}</span></>, className: `px-2 py-3 ${d === ctx.today ? "text-shop" : ""}` })),{key:"hours",label:"Hours",align:"right",className:"px-3 py-3"}]}
+          sortValues={people.map((p) => ({ staff: p.full_name, hours: hoursFor(p.id) || null, ...Object.fromEntries(days.map((d) => [d, cell(p.id, d)[0]?.start_min ?? null])) }))}
+          colSpan={days.length + 2}
+          empty="No staff yet."
+          bare
+          shaded
+          paged={false}
+          tableClassName="w-full min-w-[860px] text-sm"
+          rows={people.map((p) => (
               <tr key={p.id} className="align-top">
                 <td className="px-4 py-3 font-medium">
                   {p.full_name}
@@ -203,8 +200,7 @@ export default async function ShiftsPage({
                 <td className="px-3 py-3 text-right tabular-nums text-steel">{hoursFor(p.id) ? hoursFor(p.id).toFixed(1) : "—"}</td>
               </tr>
             ))}
-          </tbody>
-        </table>
+        />
       </div>
 
       <section className={`${card} p-5`}>

@@ -11,6 +11,8 @@ import { btn, btnDanger, btnGhost, card, input, label } from "@/components/ui";
 import { adjustStock, archivePart, countStock, updatePart } from "../actions";
 import { PartFields } from "../PartFields";
 
+import { PagedTable } from "@/components/PagedTable";
+import { ts } from "@/lib/sort";
 export const dynamic = "force-dynamic";
 
 const KIND_STYLE: Record<string, string> = {
@@ -190,18 +192,14 @@ export default async function PartPage({ params }: { params: Promise<{ id: strin
 
       <section className={`${card} overflow-x-auto`}>
         <h2 className="border-b border-slate-100 px-5 py-3 font-semibold">Stock history</h2>
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase tracking-wide text-steel">
-            <tr>
-              <th className="px-5 py-2">When</th>
-              <th className="px-3 py-2">Movement</th>
-              <th className="px-3 py-2 text-right">Qty</th>
-              <th className="px-3 py-2">Detail</th>
-              <th className="px-5 py-2">By</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {movements.map((m) => {
+        <PagedTable
+          columns={[{key:"when",label:"When",className:"px-5 py-2"},{key:"movement",label:"Movement",className:"px-3 py-2"},{key:"qty",label:"Qty",align:"right",className:"px-3 py-2"},{key:"detail",label:"Detail",className:"px-3 py-2"},{key:"by",label:"By",className:"px-5 py-2"}]}
+          sortValues={movements.map((m) => ({ when: ts(m.created_at), movement: m.kind, qty: m.delta, detail: m.note, by: m.who }))}
+          colSpan={5}
+          empty="No movements yet."
+          bare
+          paged={false}
+          rows={movements.map((m) => {
               const link = refLink(m.ref_type, m.ref_id);
               return (
                 <tr key={m.id}>
@@ -224,11 +222,7 @@ export default async function PartPage({ params }: { params: Promise<{ id: strin
                 </tr>
               );
             })}
-            {movements.length === 0 && (
-              <tr><td colSpan={5} className="px-5 py-6 text-center text-steel">No movements yet.</td></tr>
-            )}
-          </tbody>
-        </table>
+        />
       </section>
 
       {canEdit && (

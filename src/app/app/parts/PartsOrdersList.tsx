@@ -4,6 +4,7 @@ import { money } from "@/lib/format";
 import { ClickRow } from "@/components/ClickRow";
 import { StatusBadge } from "@/components/StatusBadge";
 import { PagedTable } from "@/components/PagedTable";
+import { num, stageRank, ts } from "@/lib/sort";
 import { btnGhost } from "@/components/ui";
 
 /**
@@ -24,19 +25,21 @@ export function PartsOrdersList({
           ? "Nothing booked in yet. Appointments that haven't arrived appear here with their quote."
           : "No vehicles in the shop right now."
       }
-      head={
-        <tr>
-          <th className="px-4 py-3">Order</th>
-          {incoming && <th className="px-4 py-3">Booked for</th>}
-          <th className="px-4 py-3">Customer</th>
-          <th className="px-4 py-3">Vehicle</th>
-          <th className="px-4 py-3">Concern</th>
-          <th className="px-4 py-3">Status</th>
-          <th className="px-4 py-3">Parts</th>
-          <th className="px-4 py-3 text-right">Parts value</th>
-          <th className="px-4 py-3" />
-        </tr>
-      }
+      columns={[
+        { key: "number", label: "Order" },
+        ...(incoming ? [{ key: "booked", label: "Booked for" }] : []),
+        { key: "customer", label: "Customer" },
+        { key: "vehicle", label: "Vehicle" },
+        { key: "concern", label: "Concern" },
+        { key: "status", label: "Status" },
+        { key: "parts", label: "Parts" },
+        { key: "value", label: "Parts value", align: "right" },
+        { key: "action", label: "Action", sortable: false, className: "px-4 py-3" },
+      ]}
+      sortValues={rows.map((o) => ({
+        number: o.number, booked: ts(o.appt_at), customer: o.customer, vehicle: `${o.vehicle} ${o.plate ?? ""}`.trim(),
+        concern: o.concern, status: stageRank(o.status), parts: o.part_lines, value: o.part_lines > 0 ? num(o.parts_value) : null,
+      }))}
       rows={rows.map((o) => (
         <ClickRow key={o.id} href={`/app/orders/${o.id}#parts`}>
           <td className="px-4 py-3 font-medium">

@@ -3,6 +3,8 @@ import { listSecurityEvents } from "@/lib/platform-queries";
 import { card } from "@/components/ui";
 import { dateTime } from "@/lib/format";
 
+import { PagedTable } from "@/components/PagedTable";
+import { ts } from "@/lib/sort";
 export const dynamic = "force-dynamic";
 
 const KIND_LABEL: Record<string, string> = {
@@ -28,18 +30,15 @@ export default async function SecurityPage() {
           shop admin or platform admin.
         </p>
       </div>
-      <table className="w-full text-sm">
-        <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-steel">
-          <tr>
-            <th className="px-4 py-2">When</th>
-            <th className="px-4 py-2">Kind</th>
-            <th className="px-4 py-2">Shop</th>
-            <th className="px-4 py-2">Who</th>
-            <th className="px-4 py-2">Details</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {events.map((e) => (
+      <PagedTable
+        columns={[{key:"when",label:"When",className:"px-4 py-2"},{key:"kind",label:"Kind",className:"px-4 py-2"},{key:"shop",label:"Shop",className:"px-4 py-2"},{key:"who",label:"Who",className:"px-4 py-2"},{key:"details",label:"Details",className:"px-4 py-2"}]}
+        sortValues={events.map((e) => ({ when: ts(e.created_at), kind: KIND_LABEL[e.kind], shop: e.shop_name, who: e.user_name ?? (e.details.email as string | undefined), details: JSON.stringify(e.details) }))}
+        colSpan={5}
+        empty="Nothing flagged yet."
+        bare
+        shaded
+        paged={false}
+        rows={events.map((e) => (
             <tr key={e.id} className="align-top">
               <td className="px-4 py-3 whitespace-nowrap text-steel">{dateTime(e.created_at)}</td>
               <td className="px-4 py-3">
@@ -54,11 +53,7 @@ export default async function SecurityPage() {
               </td>
             </tr>
           ))}
-          {events.length === 0 && (
-            <tr><td colSpan={5} className="px-4 py-8 text-center text-steel">Nothing flagged yet.</td></tr>
-          )}
-        </tbody>
-      </table>
+      />
     </section>
   );
 }

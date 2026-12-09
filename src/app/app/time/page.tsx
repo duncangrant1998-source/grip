@@ -20,6 +20,8 @@ import { clockIn, clockOut, startJob, stopJob } from "./actions";
 import { MyCalendar } from "./MyCalendar";
 import { MyRequests, RequestForm, ToAnswer } from "./TimeOff";
 
+import { PagedTable } from "@/components/PagedTable";
+import { SortableList } from "@/components/SortableList";
 export const dynamic = "force-dynamic";
 
 const TABS = [
@@ -368,16 +370,23 @@ async function HoursTab({
       </div>
 
       <section className={`${card} overflow-x-auto`}>
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-steel">
-            <tr>
-              <th className="px-5 py-2.5">Day</th>
-              <th className="px-3 py-2.5">Clocked</th>
-              <th className="px-3 py-2.5 text-right">Hours</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {[...byDay.entries()].map(([day, list]) => (
+        <PagedTable
+          columns={[{key:"day",label:"Day",className:"px-5 py-2.5"},{key:"clocked",label:"Clocked",className:"px-3 py-2.5"},{key:"hours",label:"Hours",align:"right",className:"px-3 py-2.5"}]}
+          sortValues={[...byDay.entries()].map(([day, list]) => ({ day, clocked: list[0]?.in_time, hours: list.reduce((n, e) => n + minutesOf(e), 0) }))}
+          colSpan={3}
+          empty="No time clocked in that period."
+          bare
+          shaded
+          paged={false}
+          footer={byDay.size > 0 && (
+            <tfoot>
+              <tr className="border-t border-slate-200 bg-slate-50 font-semibold">
+                <td className="px-5 py-3" colSpan={2}>Total</td>
+                <td className="px-3 py-3 text-right tabular-nums">{h(total)}</td>
+              </tr>
+            </tfoot>
+          )}
+          rows={[...byDay.entries()].map(([day, list]) => (
               <tr key={day} className="align-top">
                 <td className="px-5 py-3 font-medium">{formatShort(day)}</td>
                 <td className="px-3 py-3 text-steel">
@@ -392,25 +401,21 @@ async function HoursTab({
                 </td>
               </tr>
             ))}
-            {byDay.size === 0 && (
-              <tr><td colSpan={3} className="px-5 py-8 text-center text-steel">No time clocked in that period.</td></tr>
-            )}
-          </tbody>
-          {byDay.size > 0 && (
-            <tfoot>
-              <tr className="border-t border-slate-200 bg-slate-50 font-semibold">
-                <td className="px-5 py-3" colSpan={2}>Total</td>
-                <td className="px-3 py-3 text-right tabular-nums">{h(total)}</td>
-              </tr>
-            </tfoot>
-          )}
-        </table>
+        />
       </section>
 
       <section className={`${card} overflow-hidden`}>
         <h2 className="border-b border-slate-100 px-5 py-3 font-semibold">Time on jobs</h2>
-        <ul className="divide-y divide-slate-100 text-sm">
-          {jobRows.map((j) => (
+        <SortableList
+          as="ul"
+          className="divide-y divide-slate-100 text-sm"
+          fields={[
+            { key: "date", label: "Date" }, { key: "in", label: "Clocked In" }, { key: "order", label: "Order" },
+            { key: "customer", label: "Customer" }, { key: "vehicle", label: "Vehicle" }, { key: "time", label: "Time" },
+          ]}
+          sortValues={jobRows.map((j) => ({ date: j.local_date, in: j.in_time, order: j.work_order_number, customer: j.customer, vehicle: j.vehicle, time: j.minutes }))}
+          empty={<li className="px-5 py-6 text-center text-steel">No job time logged in that period.</li>}
+          items={jobRows.map((j) => (
             <li key={j.id} className="flex items-center justify-between px-5 py-2.5">
               <span>
                 <span className="font-medium">{formatShort(j.local_date)}</span>{" "}
@@ -421,8 +426,7 @@ async function HoursTab({
               <span className="tabular-nums text-steel">{formatDuration(j.minutes)}</span>
             </li>
           ))}
-          {jobRows.length === 0 && <li className="px-5 py-6 text-center text-steel">No job time logged in that period.</li>}
-        </ul>
+        />
       </section>
     </div>
   );

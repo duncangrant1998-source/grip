@@ -8,6 +8,7 @@ import { dateOnly, money } from "@/lib/format";
 import { ActionForm } from "@/components/ActionForm";
 import { btn, card, input, label } from "@/components/ui";
 import { PagedTable } from "@/components/PagedTable";
+import { num, ts } from "@/lib/sort";
 import { PoBadge } from "@/components/PoBadge";
 import { createPurchaseOrder } from "./actions";
 
@@ -51,16 +52,18 @@ export default async function PurchaseOrdersPage({
       <PagedTable
         colSpan={6}
         empty="No purchase orders here."
-        head={
-          <tr>
-            <th className="px-4 py-3">PO</th>
-            <th className="px-4 py-3">Supplier</th>
-            <th className="px-4 py-3">Status</th>
-            <th className="px-3 py-3 text-right">Lines</th>
-            <th className="px-3 py-3 text-right">Total</th>
-            <th className="px-4 py-3 text-right">Expected</th>
-          </tr>
-        }
+        columns={[
+          { key: "number", label: "PO" },
+          { key: "supplier", label: "Supplier" },
+          { key: "status", label: "Status" },
+          { key: "lines", label: "Lines", align: "right", className: "px-3 py-3" },
+          { key: "total", label: "Total", align: "right", className: "px-3 py-3" },
+          { key: "expected", label: "Expected", align: "right" },
+        ]}
+        sortValues={orders.map((o) => ({
+          number: o.number, supplier: o.supplier_name, status: o.status, lines: num(o.lines),
+          total: num(o.total), expected: ts(o.expected_at),
+        }))}
         rows={orders.map((o) => (
           <ClickRow key={o.id} href={`/app/parts/orders/${o.id}`}>
             <td className="px-4 py-3 font-medium">

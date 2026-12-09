@@ -7,6 +7,8 @@ import { btn, btnGhost, card, input, label } from "@/components/ui";
 import { money } from "@/lib/format";
 import { createBusinessExpense, updateBusinessExpense } from "../actions";
 
+import { SortableList } from "@/components/SortableList";
+import { num } from "@/lib/sort";
 export const dynamic = "force-dynamic";
 
 const FREQUENCY_LABELS: Record<string, string> = {
@@ -71,8 +73,13 @@ export default async function OverheadPage() {
           insurance, employee pay. Add anything else that applies to your shop.
         </p>
 
-        <div className="space-y-3">
-          {expenses.map((e) => (
+        <SortableList
+          as="div"
+          className="space-y-3"
+          fields={[{key:"name",label:"Name"},{key:"category",label:"Category"},{key:"amount",label:"Amount"},{key:"frequency",label:"Frequency"},{key:"active",label:"Active"}]}
+          sortValues={expenses.map((e) => ({ name: e.name, category: e.category, amount: num(e.amount), frequency: e.frequency, active: e.is_active ? 0 : 1 }))}
+          empty={<p className="text-sm text-steel">No costs recorded yet — add the first one below.</p>}
+          items={expenses.map((e) => (
             <ActionForm
               key={e.id} action={updateBusinessExpense} keepAfterSuccess
               className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-12 sm:items-end"
@@ -109,10 +116,7 @@ export default async function OverheadPage() {
               <button className={`${btnGhost} sm:col-span-12`}>Save</button>
             </ActionForm>
           ))}
-          {expenses.length === 0 && (
-            <p className="text-sm text-steel">No costs recorded yet — add the first one below.</p>
-          )}
-        </div>
+        />
 
         <ActionForm action={createBusinessExpense} className="mt-4 grid grid-cols-2 gap-3 rounded-lg border border-dashed border-slate-300 p-3 sm:grid-cols-12 sm:items-end">
           <div className="col-span-2 sm:col-span-3">

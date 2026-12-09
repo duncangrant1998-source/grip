@@ -8,6 +8,7 @@ import { money } from "@/lib/format";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { card } from "@/components/ui";
 
+import { SortableList } from "@/components/SortableList";
 export const dynamic = "force-dynamic";
 
 export default async function AdminHome() {
@@ -55,8 +56,12 @@ export default async function AdminHome() {
         {onClock.length === 0 ? (
           <p className="px-5 py-6 text-sm text-steel">Nobody is clocked in.</p>
         ) : (
-          <ul className="divide-y divide-slate-100 text-sm">
-            {onClock.map((o) => (
+          <SortableList
+            as="ul"
+            className="divide-y divide-slate-100 text-sm"
+            fields={[{key:"person",label:"Person"},{key:"since",label:"Clocked In"},{key:"time",label:"Time Worked"},{key:"order",label:"Order"}]}
+            sortValues={onClock.map((o) => ({ person: o.full_name, since: o.since_time, time: o.minutes, order: o.work_order_number }))}
+            items={onClock.map((o) => (
               <li key={o.employee_id} className="flex items-center justify-between px-5 py-2.5">
                 <span>
                   <span className="font-medium">{o.full_name}</span>
@@ -65,7 +70,7 @@ export default async function AdminHome() {
                 <span className="text-steel">since {o.since_time} · {formatDuration(o.minutes)}</span>
               </li>
             ))}
-          </ul>
+          />
         )}
       </section>
 

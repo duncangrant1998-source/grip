@@ -6,6 +6,8 @@ import { ActionForm } from "@/components/ActionForm";
 import { btn, card, input, label } from "@/components/ui";
 import { createSupplier, updateSupplier } from "../actions";
 
+import { SortableList } from "@/components/SortableList";
+import { num } from "@/lib/sort";
 export const dynamic = "force-dynamic";
 
 /** The fields a supplier has, shared by "add" and "edit". */
@@ -102,8 +104,13 @@ export default async function SuppliersPage({
         </section>
       )}
 
-      <div className={`${card} divide-y divide-slate-100`}>
-        {suppliers.map((s) => {
+      <SortableList
+        as="div"
+        className={`${card} divide-y divide-slate-100`}
+        fields={[{key:"name",label:"Name"},{key:"account",label:"Account No"},{key:"lead",label:"Lead Time"},{key:"parts",label:"Parts"},{key:"open",label:"Open Orders"},{key:"active",label:"Active"}]}
+        sortValues={suppliers.map((s) => ({ name: s.name, account: s.account_no, lead: num(s.lead_time_days), parts: num(s.parts), open: num(s.open_pos), active: s.is_active ? 0 : 1 }))}
+        empty={<p className="p-8 text-center text-sm text-steel">No suppliers yet. Add your first above.</p>}
+        items={suppliers.map((s) => {
           const address = [s.address_line1, s.city, s.region, s.postal_code].filter(Boolean).join(", ");
           return (
             <div key={s.id} className={`p-5 ${s.is_active ? "" : "opacity-60"}`}>
@@ -146,10 +153,7 @@ export default async function SuppliersPage({
             </div>
           );
         })}
-        {suppliers.length === 0 && (
-          <p className="p-8 text-center text-sm text-steel">No suppliers yet. Add your first above.</p>
-        )}
-      </div>
+      />
     </div>
   );
 }

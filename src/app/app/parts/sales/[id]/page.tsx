@@ -12,6 +12,8 @@ import { LiveRefresh } from "@/components/LiveRefresh";
 import { PoBadge } from "@/components/PoBadge";
 import { btn, btnDanger, btnGhost, card, input, label } from "@/components/ui";
 import { SaleCustomerPanel } from "./SaleCustomerPanel";
+import { PagedTable } from "@/components/PagedTable";
+import { num } from "@/lib/sort";
 import {
   addSaleLine, cancelSale, completeSale, removeSaleLine, setSaleExemption, setSaleLineTaxable, setSaleTax,
 } from "../actions";
@@ -129,19 +131,14 @@ export default async function SalePage({
       )}
 
       <section className={`${card} overflow-x-auto`}>
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase tracking-wide text-steel">
-            <tr>
-              <th className="px-5 py-2">Part</th>
-              <th className="px-3 py-2 text-right">Qty</th>
-              <th className="px-3 py-2 text-right">Price</th>
-              {showCost && <th className="px-3 py-2 text-right">Cost</th>}
-              <th className="px-3 py-2 text-right">Amount</th>
-              <th className="px-5 py-2">Added by</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {lines.map((l) => (
+        <PagedTable
+          columns={[{key:"part",label:"Part",className:"px-5 py-2"},{key:"qty",label:"Qty",align:"right",className:"px-3 py-2"},{key:"price",label:"Price",align:"right",className:"px-3 py-2"},...(showCost ? [{key:"cost",label:"Cost",align:"right",className:"px-3 py-2"}] : []),{key:"amount",label:"Amount",align:"right",className:"px-3 py-2"},{key:"addedBy",label:"Added by",className:"px-5 py-2"}]}
+          sortValues={lines.map((l) => ({ part: l.description, qty: num(l.qty), price: num(l.unit_price), cost: num(l.unit_cost), amount: l.qty * Number(l.unit_price), addedBy: l.added_by }))}
+          colSpan={showCost ? 6 : 5}
+          empty="No parts on this sale yet."
+          bare
+          paged={false}
+          rows={lines.map((l) => (
               <tr key={l.id}>
                 <td className="px-5 py-3">
                   <div className="font-medium">{l.description}</div>
@@ -172,11 +169,7 @@ export default async function SalePage({
                 </td>
               </tr>
             ))}
-            {lines.length === 0 && (
-              <tr><td colSpan={showCost ? 6 : 5} className="px-5 py-6 text-center text-steel">No parts on this sale yet.</td></tr>
-            )}
-          </tbody>
-        </table>
+        />
 
         {maySell && (
           <div className="space-y-3 border-t border-slate-100 bg-slate-50 p-4">

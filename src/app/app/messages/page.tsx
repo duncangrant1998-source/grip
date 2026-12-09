@@ -8,6 +8,8 @@ import { LiveRefresh } from "@/components/LiveRefresh";
 import { card, btn, input, label } from "@/components/ui";
 import { sendNewMessage } from "./actions";
 
+import { SortableList } from "@/components/SortableList";
+import { ts } from "@/lib/sort";
 export const dynamic = "force-dynamic";
 
 export default async function MessagesPage() {
@@ -31,8 +33,13 @@ export default async function MessagesPage() {
               No conversations yet — start one with the form on the right.
             </p>
           ) : (
-            <div className="divide-y divide-slate-100">
-              {threads.map((t) => (
+            <SortableList
+              as="div"
+              className="divide-y divide-slate-100"
+              barClassName="px-4 py-3 border-b border-slate-100"
+              fields={[{key:"person",label:"Person"},{key:"role",label:"Role"},{key:"last",label:"Last Message"},{key:"unread",label:"Unread"}]}
+              sortValues={threads.map((t) => ({ person: t.other_name, role: ROLE_LABELS[t.other_role], last: ts(t.last_message_at), unread: t.unread ? 0 : 1 }))}
+              items={threads.map((t) => (
                 <Link key={t.id} href={`/app/messages/${t.id}`} className="block px-4 py-3 hover:bg-slate-50">
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
@@ -52,7 +59,7 @@ export default async function MessagesPage() {
                   </div>
                 </Link>
               ))}
-            </div>
+            />
           )}
         </div>
 

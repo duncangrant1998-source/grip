@@ -4,6 +4,8 @@ import { card, btnGhost } from "@/components/ui";
 import { dateTime } from "@/lib/format";
 import { ActionForm } from "@/components/ActionForm";
 import { setSupportRequestStatus } from "./actions";
+import { SortableList } from "@/components/SortableList";
+import { ts } from "@/lib/sort";
 
 export const dynamic = "force-dynamic";
 
@@ -26,13 +28,23 @@ export default async function SupportPage() {
         {open.length === 0 && (
           <p className={`${card} px-5 py-4 text-sm text-steel`}>Nothing waiting on you.</p>
         )}
-        {open.map((r) => <RequestCard key={r.id} r={r} />)}
+        <SortableList
+          fields={[{key:"date",label:"Date"},{key:"shop",label:"Shop"},{key:"status",label:"Status"},{key:"subject",label:"Subject"},{key:"by",label:"Submitted By"}]}
+          sortValues={open.map((r) => ({ date: ts(r.created_at), shop: r.shop_name, status: r.status, subject: r.subject, by: r.created_by_name }))}
+          items={open.map((r) => <RequestCard key={r.id} r={r} />)}
+          className="space-y-3"
+        />
       </section>
 
       {resolved.length > 0 && (
         <section className="space-y-3">
           <h2 className="font-semibold text-steel">Resolved</h2>
-          {resolved.map((r) => <RequestCard key={r.id} r={r} />)}
+          <SortableList
+            fields={[{key:"date",label:"Date"},{key:"shop",label:"Shop"},{key:"status",label:"Status"},{key:"subject",label:"Subject"},{key:"by",label:"Submitted By"}]}
+            sortValues={resolved.map((r) => ({ date: ts(r.created_at), shop: r.shop_name, status: r.status, subject: r.subject, by: r.created_by_name }))}
+            items={resolved.map((r) => <RequestCard key={r.id} r={r} />)}
+            className="space-y-3"
+          />
         </section>
       )}
     </div>

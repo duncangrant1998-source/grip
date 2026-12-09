@@ -5,6 +5,8 @@ import { dateTime } from "@/lib/format";
 import { formatMonthDay } from "@/lib/dates";
 import { cancelTimeOff, decideTimeOff, requestTimeOff } from "./actions";
 
+import { SortableList } from "@/components/SortableList";
+import { ts } from "@/lib/sort";
 const STATUS_STYLE: Record<string, string> = {
   pending: "bg-amber-50 text-amber-800",
   approved: "bg-emerald-50 text-emerald-700",
@@ -72,8 +74,14 @@ export function MyRequests({ rows }: { rows: TimeOffRow[] }) {
   return (
     <section className={`${card} overflow-hidden`}>
       <h2 className="border-b border-slate-100 px-5 py-3 font-semibold">Your requests</h2>
-      <ul className="divide-y divide-slate-100 text-sm">
-        {rows.map((r) => (
+      <SortableList
+        as="ul"
+        className="divide-y divide-slate-100 text-sm"
+        fields={[{key:"dates",label:"Dates"},{key:"status",label:"Status"},{key:"to",label:"Sent To"},{key:"requested",label:"Requested"}]}
+        sortValues={rows.map((r) => ({ dates: ts(r.from_date), status: r.status, to: r.recipient_name, requested: ts(r.created_at) }))}
+        empty={<li className="px-5 py-6 text-center text-steel">You haven&apos;t asked for any time off.</li>}
+        barClassName="px-5 py-3 border-b border-slate-100"
+        items={rows.map((r) => (
           <li key={r.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -100,8 +108,7 @@ export function MyRequests({ rows }: { rows: TimeOffRow[] }) {
             )}
           </li>
         ))}
-        {rows.length === 0 && <li className="px-5 py-6 text-center text-steel">You haven&apos;t asked for any time off.</li>}
-      </ul>
+      />
     </section>
   );
 }
@@ -114,8 +121,13 @@ export function ToAnswer({ rows, showTo = false }: { rows: TimeOffRow[]; showTo?
       <h2 className="border-b border-amber-100 bg-amber-50 px-5 py-3 font-semibold text-amber-900">
         {rows.length} time-off request{rows.length === 1 ? "" : "s"} waiting for your answer
       </h2>
-      <ul className="divide-y divide-slate-100 text-sm">
-        {rows.map((r) => (
+      <SortableList
+        as="ul"
+        className="divide-y divide-slate-100 text-sm"
+        fields={[{key:"person",label:"Person"},{key:"dates",label:"Dates"},{key:"to",label:"Sent To"},{key:"requested",label:"Requested"}]}
+        sortValues={rows.map((r) => ({ person: r.full_name, dates: ts(r.from_date), to: r.recipient_name, requested: ts(r.created_at) }))}
+        barClassName="px-5 py-3 border-b border-slate-100"
+        items={rows.map((r) => (
           <li key={r.id} className="px-5 py-4">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="font-semibold">{r.full_name}</span>
@@ -136,7 +148,7 @@ export function ToAnswer({ rows, showTo = false }: { rows: TimeOffRow[]; showTo?
             </ActionForm>
           </li>
         ))}
-      </ul>
+      />
     </section>
   );
 }

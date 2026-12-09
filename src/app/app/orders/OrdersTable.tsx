@@ -8,6 +8,7 @@ import { PagedTable } from "@/components/PagedTable";
 import { StatusBadge } from "@/components/StatusBadge";
 import { btn, btnGhost } from "@/components/ui";
 import { dateTime, money } from "@/lib/format";
+import { num, stageRank, ts } from "@/lib/sort";
 import { bulkTransition, transition } from "./actions";
 
 export type OrderRow = {
@@ -97,27 +98,33 @@ export function OrdersTable({ rows, emptyText }: { rows: OrderRow[]; emptyText: 
       <PagedTable
         colSpan={cols}
         empty={emptyText}
-        head={
-          <tr>
-            {showChecks && (
-              <th className="w-10 px-4 py-3">
-                <input
-                  ref={headRef} type="checkbox" aria-label="Select all orders"
-                  checked={allSelected} onChange={toggleAll}
-                  className="h-4 w-4 cursor-pointer"
-                />
-              </th>
-            )}
-            <th className="px-4 py-3">Order</th>
-            <th className="px-4 py-3">Customer</th>
-            <th className="px-4 py-3">Vehicle</th>
-            <th className="px-4 py-3">Concern</th>
-            <th className="px-4 py-3">Status</th>
-            <th className="px-4 py-3 text-right">Total</th>
-            <th className="px-4 py-3 text-right">Updated</th>
-            <th className="px-4 py-3 text-right">Move to next stage</th>
-          </tr>
-        }
+        columns={[
+          ...(showChecks
+            ? [{
+                key: "select", className: "w-10 px-4 py-3",
+                header: (
+                  <input
+                    ref={headRef} type="checkbox" aria-label="Select all orders"
+                    checked={allSelected} onChange={toggleAll}
+                    className="h-4 w-4 cursor-pointer"
+                  />
+                ),
+              }]
+            : []),
+          { key: "number", label: "Order" },
+          { key: "customer", label: "Customer" },
+          { key: "vehicle", label: "Vehicle" },
+          { key: "concern", label: "Concern" },
+          { key: "status", label: "Status" },
+          { key: "total", label: "Total", align: "right" },
+          { key: "updated", label: "Updated", align: "right" },
+          { key: "next", label: "Move to next stage", align: "right" },
+        ]}
+        sortValues={rows.map((o) => ({
+          number: o.number, customer: o.customer_name, vehicle: o.vehicle, concern: o.concern,
+          status: stageRank(o.status), total: num(o.total), updated: ts(o.updated_at),
+          next: o.next?.label ?? null,
+        }))}
         rows={rows.map((o) => (
           <ClickRow key={o.id} href={`/app/orders/${o.id}`}>
             {showChecks && (

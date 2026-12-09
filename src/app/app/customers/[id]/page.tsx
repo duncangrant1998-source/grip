@@ -6,6 +6,7 @@ import { getCustomer, listPricingTiers, listTaxRates } from "@/lib/queries";
 import { EXEMPT_REASON_LABELS, date, money } from "@/lib/format";
 import { ActionForm } from "@/components/ActionForm";
 import { PagedTable } from "@/components/PagedTable";
+import { num, stageRank, ts } from "@/lib/sort";
 import { StatusBadge } from "@/components/StatusBadge";
 import { btn, btnGhost, card, input, label } from "@/components/ui";
 import { addVehicle, updateCustomer } from "../actions";
@@ -180,17 +181,19 @@ export default async function CustomerPage({
                   <div className="border-t border-slate-100 bg-slate-50/60 px-5 py-4">
                     {v.history.length > 0 ? (
                       <PagedTable
-                        bare colSpan={6} empty="No service history for this vehicle yet."
-                        head={
-                          <tr>
-                            <th className="py-1.5">Order</th>
-                            <th className="py-1.5">Date</th>
-                            <th className="py-1.5">Mileage in</th>
-                            <th className="py-1.5">Concern</th>
-                            <th className="py-1.5">Status</th>
-                            <th className="py-1.5 text-right">Total</th>
-                          </tr>
-                        }
+                        bare divideClassName="divide-slate-200" colSpan={6} empty="No service history for this vehicle yet."
+                        columns={[
+                          { key: "number", label: "Order", className: "py-1.5" },
+                          { key: "date", label: "Date", className: "py-1.5" },
+                          { key: "mileage", label: "Mileage in", className: "py-1.5" },
+                          { key: "concern", label: "Concern", className: "py-1.5" },
+                          { key: "status", label: "Status", className: "py-1.5" },
+                          { key: "total", label: "Total", align: "right", className: "py-1.5" },
+                        ]}
+                        sortValues={v.history.map((h) => ({
+                          number: h.number, date: ts(h.created_at), mileage: h.mileage_in, concern: h.concern,
+                          status: stageRank(h.status), total: num(h.total),
+                        }))}
                         rows={v.history.map((h) => (
                           <tr key={h.id}>
                             <td className="py-2">

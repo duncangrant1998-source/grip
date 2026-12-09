@@ -351,7 +351,7 @@ export async function getCounterSale(session: Session, id: string) {
 export type PartsOrderRow = {
   id: string; number: number; status: string; concern: string | null;
   customer: string; vehicle: string; plate: string | null;
-  appt_when: string | null; appt_status: string | null;
+  appt_when: string | null; appt_status: string | null; appt_at: string | Date | null;
   part_lines: number; backordered: number; parts_value: string; labour_lines: number;
 };
 
@@ -376,6 +376,7 @@ export function partsWorkOrders(session: Session, kind: "open" | "incoming") {
                 ELSE to_char(a.starts_at AT TIME ZONE grip.shop_timezone(), 'Dy Mon FMDD" · "FMHH12:MI AM')
            END AS appt_when,
            a.status::text AS appt_status,
+           a.starts_at AS appt_at,
            (SELECT count(*)::int FROM grip.work_order_part_lines pl WHERE pl.work_order_id = w.id) AS part_lines,
            (SELECT coalesce(sum(pl.qty_backordered), 0)::int FROM grip.work_order_part_lines pl
              WHERE pl.work_order_id = w.id) AS backordered,

@@ -11,6 +11,8 @@ import { ServiceNav } from "@/components/ServiceNav";
 import { btn, card, input, label } from "@/components/ui";
 import { createShortcut } from "./actions";
 
+import { PagedTable } from "@/components/PagedTable";
+import { num } from "@/lib/sort";
 export const dynamic = "force-dynamic";
 
 export default async function ShortcutsPage() {
@@ -31,18 +33,15 @@ export default async function ShortcutsPage() {
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className={`${card} overflow-x-auto`}>
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-steel">
-              <tr>
-                <th className="px-4 py-3">Code</th>
-                <th className="px-4 py-3">Service</th>
-                <th className="px-4 py-3">Labour</th>
-                <th className="px-4 py-3">Parts</th>
-                <th className="px-4 py-3">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {shortcuts.map((s) => (
+          <PagedTable
+            columns={[{key:"code",label:"Code"},{key:"service",label:"Service"},{key:"labour",label:"Labour"},{key:"parts",label:"Parts"},{key:"status",label:"Status"}]}
+            sortValues={shortcuts.map((s) => ({ code: s.code, service: s.name, labour: num(s.labour_hours), parts: s.part_count, status: s.is_active ? "Active" : "Inactive" }))}
+            colSpan={5}
+            empty="No shortcuts yet. Add your first one, like LOF for a lube, oil and filter service."
+            bare
+            shaded
+            paged={false}
+            rows={shortcuts.map((s) => (
                 <ClickRow key={s.id} href={`/app/shortcuts/${s.id}`} className={s.is_active ? "" : "opacity-55"}>
                   <td className="px-4 py-3">
                     <Link href={`/app/shortcuts/${s.id}`} className="font-mono font-semibold hover:underline">{s.code}</Link>
@@ -57,13 +56,7 @@ export default async function ShortcutsPage() {
                   <td className="px-4 py-3 text-xs text-steel">{s.is_active ? "Active" : "Inactive"}</td>
                 </ClickRow>
               ))}
-              {shortcuts.length === 0 && (
-                <tr><td colSpan={5} className="px-4 py-10 text-center text-steel">
-                  No shortcuts yet. Add your first one, like LOF for a lube, oil and filter service.
-                </td></tr>
-              )}
-            </tbody>
-          </table>
+          />
         </div>
 
         <section className={`${card} h-fit p-5`}>

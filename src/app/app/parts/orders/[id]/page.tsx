@@ -11,6 +11,8 @@ import { LiveRefresh } from "@/components/LiveRefresh";
 import { PoBadge } from "@/components/PoBadge";
 import { btn, btnDanger, btnGhost, card, input, label } from "@/components/ui";
 import { describePartsAudit } from "../../audit";
+import { PagedTable } from "@/components/PagedTable";
+import { num } from "@/lib/sort";
 import {
   addPoLine, cancelPo, placePo, receiveDelivery, removePoLine, setPoOptions, updatePoLine, setPoLineQty,
 } from "../actions";
@@ -112,19 +114,14 @@ export default async function PurchaseOrderPage({
       {/* Lines ----------------------------------------------------------------- */}
       <section className={`${card} overflow-x-auto`}>
         <h2 className="border-b border-slate-100 px-5 py-3 font-semibold">Lines</h2>
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase tracking-wide text-steel">
-            <tr>
-              <th className="px-5 py-2">Part</th>
-              <th className="px-3 py-2 text-right">On hand</th>
-              <th className="px-3 py-2 text-right">Ordered</th>
-              <th className="px-3 py-2 text-right">Received</th>
-              <th className="px-3 py-2 text-right">Cost</th>
-              <th className="px-5 py-2 text-right">Amount</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {lines.map((l) => (
+        <PagedTable
+          columns={[{key:"part",label:"Part",className:"px-5 py-2"},{key:"onHand",label:"On hand",align:"right",className:"px-3 py-2"},{key:"ordered",label:"Ordered",align:"right",className:"px-3 py-2"},{key:"received",label:"Received",align:"right",className:"px-3 py-2"},{key:"cost",label:"Cost",align:"right",className:"px-3 py-2"},{key:"amount",label:"Amount",align:"right",className:"px-5 py-2"}]}
+          sortValues={lines.map((l) => ({ part: l.description, onHand: l.on_hand, ordered: l.qty_ordered, received: l.qty_received, cost: num(l.unit_cost), amount: l.qty_ordered * Number(l.unit_cost) }))}
+          colSpan={6}
+          empty="No lines yet."
+          bare
+          paged={false}
+          rows={lines.map((l) => (
               <tr key={l.id} className="align-top">
                 <td className="px-5 py-3">
                   <Link href={`/app/parts/${l.part_id}`} className="font-medium hover:underline">{l.description}</Link>
@@ -159,11 +156,7 @@ export default async function PurchaseOrderPage({
                 <td className="px-5 py-3 text-right font-medium tabular-nums">{money(l.qty_ordered * Number(l.unit_cost))}</td>
               </tr>
             ))}
-            {lines.length === 0 && (
-              <tr><td colSpan={6} className="px-5 py-6 text-center text-steel">No lines yet.</td></tr>
-            )}
-          </tbody>
-        </table>
+        />
 
         {mayEdit && (
           <div className="space-y-3 border-t border-slate-100 bg-slate-50 p-4">

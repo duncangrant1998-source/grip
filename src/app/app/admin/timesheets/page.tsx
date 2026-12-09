@@ -9,6 +9,8 @@ import { LiveRefresh } from "@/components/LiveRefresh";
 import { btn, btnDanger, btnGhost, card, input, label } from "@/components/ui";
 import { deleteTimeEntry, saveTimeEntry } from "../actions";
 
+import { PagedTable } from "@/components/PagedTable";
+import { num } from "@/lib/sort";
 export const dynamic = "force-dynamic";
 
 export default async function TimesheetsPage({
@@ -68,31 +70,14 @@ export default async function TimesheetsPage({
 
         <section className={`${card} overflow-x-auto`}>
           <h2 className="border-b border-slate-100 px-5 py-3 font-semibold">Job time by person</h2>
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs uppercase tracking-wide text-steel">
-              <tr>
-                <th className="px-5 py-2">Person</th>
-                <th className="px-3 py-2 text-right">Jobs</th>
-                <th className="px-3 py-2 text-right">Hours on jobs</th>
-                <th className="px-3 py-2 text-right">Shift hours</th>
-                <th className="px-5 py-2 text-right">On jobs</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {[...by.entries()].map(([id, t]) => (
-                <tr key={id}>
-                  <td className="px-5 py-2.5 font-medium">{t.name}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{t.jobs.size}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{hrs(t.minutes)}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{hrs(shift.get(id) ?? 0)}</td>
-                  <td className="px-5 py-2.5 text-right tabular-nums">{pct(t.minutes, shift.get(id) ?? 0)}</td>
-                </tr>
-              ))}
-              {by.size === 0 && (
-                <tr><td colSpan={5} className="px-5 py-6 text-center text-steel">No job time was logged in this range.</td></tr>
-              )}
-            </tbody>
-            {by.size > 0 && (
+          <PagedTable
+            columns={[{key:"person",label:"Person",className:"px-5 py-2"},{key:"jobs",label:"Jobs",align:"right",className:"px-3 py-2"},{key:"hours",label:"Hours on jobs",align:"right",className:"px-3 py-2"},{key:"shift",label:"Shift hours",align:"right",className:"px-3 py-2"},{key:"onJobs",label:"On jobs",align:"right",className:"px-5 py-2"}]}
+            sortValues={[...by.entries()].map(([id, t]) => ({ person: t.name, jobs: t.jobs.size, hours: t.minutes, shift: shift.get(id) ?? 0, onJobs: (shift.get(id) ?? 0) > 0 ? t.minutes / (shift.get(id) ?? 1) : null }))}
+            colSpan={5}
+            empty="No job time was logged in this range."
+            bare
+            paged={false}
+            footer={by.size > 0 && (
               <tfoot className="border-t border-slate-200 font-semibold">
                 <tr>
                   <td className="px-5 py-2.5">Total</td>
@@ -103,24 +88,28 @@ export default async function TimesheetsPage({
                 </tr>
               </tfoot>
             )}
-          </table>
+            rows={[...by.entries()].map(([id, t]) => (
+                <tr key={id}>
+                  <td className="px-5 py-2.5 font-medium">{t.name}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">{t.jobs.size}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">{hrs(t.minutes)}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">{hrs(shift.get(id) ?? 0)}</td>
+                  <td className="px-5 py-2.5 text-right tabular-nums">{pct(t.minutes, shift.get(id) ?? 0)}</td>
+                </tr>
+              ))}
+          />
         </section>
 
         <section className={`${card} overflow-x-auto`}>
           <h2 className="border-b border-slate-100 px-5 py-3 font-semibold">Entries</h2>
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs uppercase tracking-wide text-steel">
-              <tr>
-                <th className="px-5 py-2">Person</th>
-                <th className="px-3 py-2">Date</th>
-                <th className="px-3 py-2">In</th>
-                <th className="px-3 py-2">Out</th>
-                <th className="px-3 py-2">Job</th>
-                <th className="px-5 py-2 text-right">Time</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {rows.map((j) => (
+          <PagedTable
+            columns={[{key:"person",label:"Person",className:"px-5 py-2"},{key:"date",label:"Date",className:"px-3 py-2"},{key:"in",label:"In",className:"px-3 py-2"},{key:"out",label:"Out",className:"px-3 py-2"},{key:"job",label:"Job",className:"px-3 py-2"},{key:"time",label:"Time",align:"right",className:"px-5 py-2"}]}
+            sortValues={rows.map((j) => ({ person: j.full_name, date: j.local_date, in: j.in_time, out: j.out_time, job: j.work_order_number, time: j.minutes }))}
+            colSpan={6}
+            empty="Nothing here."
+            bare
+            paged={false}
+            rows={rows.map((j) => (
                 <tr key={j.id}>
                   <td className="px-5 py-2.5 font-medium">{j.full_name}</td>
                   <td className="px-3 py-2.5 text-steel">{j.local_date}</td>
@@ -133,9 +122,7 @@ export default async function TimesheetsPage({
                   <td className="px-5 py-2.5 text-right tabular-nums">{formatDuration(j.minutes)}</td>
                 </tr>
               ))}
-              {rows.length === 0 && <tr><td colSpan={6} className="px-5 py-6 text-center text-steel">Nothing here.</td></tr>}
-            </tbody>
-          </table>
+          />
         </section>
       </div>
     );
@@ -174,18 +161,14 @@ export default async function TimesheetsPage({
 
         <section className={`${card} overflow-x-auto`}>
           <h2 className="border-b border-slate-100 px-5 py-3 font-semibold">Flat-rate hours by person</h2>
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs uppercase tracking-wide text-steel">
-              <tr>
-                <th className="px-5 py-2">Person</th>
-                <th className="px-3 py-2 text-right">Jobs</th>
-                <th className="px-3 py-2 text-right">Flat hours</th>
-                <th className="px-3 py-2 text-right">Actual hours</th>
-                <th className="px-5 py-2 text-right">Efficiency</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {[...by.entries()].map(([id, t]) => (
+          <PagedTable
+            columns={[{key:"person",label:"Person",className:"px-5 py-2"},{key:"jobs",label:"Jobs",align:"right",className:"px-3 py-2"},{key:"flat",label:"Flat hours",align:"right",className:"px-3 py-2"},{key:"actual",label:"Actual hours",align:"right",className:"px-3 py-2"},{key:"eff",label:"Efficiency",align:"right",className:"px-5 py-2"}]}
+            sortValues={[...by.entries()].map(([, t]) => ({ person: t.name, jobs: t.jobs.size, flat: t.billed, actual: t.actual, eff: t.actual > 0 ? t.billed / t.actual : null }))}
+            colSpan={5}
+            empty="No flat-rate jobs were completed in this range."
+            bare
+            paged={false}
+            rows={[...by.entries()].map(([id, t]) => (
                 <tr key={id}>
                   <td className="px-5 py-2.5 font-medium">{t.name}</td>
                   <td className="px-3 py-2.5 text-right tabular-nums">{t.jobs.size}</td>
@@ -194,39 +177,19 @@ export default async function TimesheetsPage({
                   <td className="px-5 py-2.5 text-right tabular-nums">{eff(t.billed, t.actual)}</td>
                 </tr>
               ))}
-              {by.size === 0 && (
-                <tr><td colSpan={5} className="px-5 py-6 text-center text-steel">No flat-rate jobs were completed in this range.</td></tr>
-              )}
-            </tbody>
-            {by.size > 0 && (
-              <tfoot className="border-t border-slate-200 font-semibold">
-                <tr>
-                  <td className="px-5 py-2.5">Total</td>
-                  <td />
-                  <td className="px-3 py-2.5 text-right tabular-nums">{sum.b.toFixed(2)}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{sum.c.toFixed(2)}</td>
-                  <td className="px-5 py-2.5 text-right tabular-nums">{eff(sum.b, sum.c)}</td>
-                </tr>
-              </tfoot>
-            )}
-          </table>
+          />
         </section>
 
         <section className={`${card} overflow-x-auto`}>
           <h2 className="border-b border-slate-100 px-5 py-3 font-semibold">Jobs</h2>
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs uppercase tracking-wide text-steel">
-              <tr>
-                <th className="px-5 py-2">Person</th>
-                <th className="px-3 py-2">Completed</th>
-                <th className="px-3 py-2">Order</th>
-                <th className="px-3 py-2">Work</th>
-                <th className="px-3 py-2 text-right">Flat</th>
-                <th className="px-5 py-2 text-right">Actual</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {lines.map((l) => (
+          <PagedTable
+            columns={[{key:"person",label:"Person",className:"px-5 py-2"},{key:"completed",label:"Completed",className:"px-3 py-2"},{key:"order",label:"Order",className:"px-3 py-2"},{key:"work",label:"Work",className:"px-3 py-2"},{key:"flat",label:"Flat",align:"right",className:"px-3 py-2"},{key:"actual",label:"Actual",align:"right",className:"px-5 py-2"}]}
+            sortValues={lines.map((l) => ({ person: l.full_name, completed: l.done_date, order: l.work_order_number, work: l.description, flat: num(l.billed_hours), actual: num(l.actual_hours) }))}
+            colSpan={6}
+            empty="Nothing here."
+            bare
+            paged={false}
+            rows={lines.map((l) => (
                 <tr key={l.id}>
                   <td className="px-5 py-2.5 font-medium">{l.full_name}</td>
                   <td className="px-3 py-2.5 text-steel">{l.done_date}</td>
@@ -238,9 +201,7 @@ export default async function TimesheetsPage({
                   <td className="px-5 py-2.5 text-right tabular-nums">{Number(l.actual_hours).toFixed(2)}</td>
                 </tr>
               ))}
-              {lines.length === 0 && <tr><td colSpan={6} className="px-5 py-6 text-center text-steel">Nothing here.</td></tr>}
-            </tbody>
-          </table>
+          />
         </section>
         <p className="text-xs text-steel">
           Counts flat-rate labour lines assigned to the person on jobs completed in the range. Flat hours are
@@ -295,29 +256,14 @@ export default async function TimesheetsPage({
 
       <section className={`${card} overflow-x-auto`}>
         <h2 className="border-b border-slate-100 px-5 py-3 font-semibold">Hours by person</h2>
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase tracking-wide text-steel">
-            <tr>
-              <th className="px-5 py-2">Person</th>
-              <th className="px-3 py-2 text-right">Hours</th>
-              <th className="px-5 py-2 text-right">Wage cost</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {[...totals.entries()].map(([id, t]) => (
-              <tr key={id}>
-                <td className="px-5 py-2.5 font-medium">
-                  {t.name}{t.open && <span className="ml-2 text-xs font-normal text-emerald-700">on the clock</span>}
-                </td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{(t.minutes / 60).toFixed(2)}</td>
-                <td className="px-5 py-2.5 text-right tabular-nums">{money(t.cost)}</td>
-              </tr>
-            ))}
-            {totals.size === 0 && (
-              <tr><td colSpan={3} className="px-5 py-6 text-center text-steel">No time recorded in this range.</td></tr>
-            )}
-          </tbody>
-          {totals.size > 0 && (
+        <PagedTable
+          columns={[{key:"person",label:"Person",className:"px-5 py-2"},{key:"hours",label:"Hours",align:"right",className:"px-3 py-2"},{key:"cost",label:"Wage cost",align:"right",className:"px-5 py-2"}]}
+          sortValues={[...totals.entries()].map(([, t]) => ({ person: t.name, hours: t.minutes, cost: t.cost }))}
+          colSpan={3}
+          empty="No time recorded in this range."
+          bare
+          paged={false}
+          footer={totals.size > 0 && (
             <tfoot className="border-t border-slate-200 font-semibold">
               <tr>
                 <td className="px-5 py-2.5">Total</td>
@@ -326,24 +272,28 @@ export default async function TimesheetsPage({
               </tr>
             </tfoot>
           )}
-        </table>
+          rows={[...totals.entries()].map(([id, t]) => (
+              <tr key={id}>
+                <td className="px-5 py-2.5 font-medium">
+                  {t.name}{t.open && <span className="ml-2 text-xs font-normal text-emerald-700">on the clock</span>}
+                </td>
+                <td className="px-3 py-2.5 text-right tabular-nums">{(t.minutes / 60).toFixed(2)}</td>
+                <td className="px-5 py-2.5 text-right tabular-nums">{money(t.cost)}</td>
+              </tr>
+            ))}
+        />
       </section>
 
       <section className={`${card} overflow-x-auto`}>
         <h2 className="border-b border-slate-100 px-5 py-3 font-semibold">Entries</h2>
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase tracking-wide text-steel">
-            <tr>
-              <th className="px-5 py-2">Person</th>
-              <th className="px-3 py-2">Date</th>
-              <th className="px-3 py-2">In</th>
-              <th className="px-3 py-2">Out</th>
-              <th className="px-3 py-2 text-right">Time</th>
-              <th className="px-5 py-2">Job / note</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {entries.map((e) => (
+        <PagedTable
+          columns={[{key:"person",label:"Person",className:"px-5 py-2"},{key:"date",label:"Date",className:"px-3 py-2"},{key:"in",label:"In",className:"px-3 py-2"},{key:"out",label:"Out",className:"px-3 py-2"},{key:"time",label:"Time",align:"right",className:"px-3 py-2"},{key:"job",label:"Job / note",className:"px-5 py-2"}]}
+          sortValues={entries.map((e) => ({ person: e.full_name, date: e.local_date, in: e.in_time, out: e.out_time, time: e.minutes ?? e.open_minutes, job: `${e.work_order_number ?? ""} ${e.note ?? ""}`.trim() }))}
+          colSpan={6}
+          empty="Nothing here."
+          bare
+          paged={false}
+          rows={entries.map((e) => (
               <tr key={e.id} className="align-top">
                 <td className="px-5 py-2.5 font-medium">{e.full_name}</td>
                 <td className="px-3 py-2.5 text-steel">{e.local_date}</td>
@@ -375,11 +325,7 @@ export default async function TimesheetsPage({
                 </td>
               </tr>
             ))}
-            {entries.length === 0 && (
-              <tr><td colSpan={6} className="px-5 py-6 text-center text-steel">Nothing here.</td></tr>
-            )}
-          </tbody>
-        </table>
+        />
       </section>
 
       <details className={`${card} p-5`}>

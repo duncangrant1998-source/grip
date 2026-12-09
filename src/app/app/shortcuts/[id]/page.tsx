@@ -8,6 +8,8 @@ import { ActionForm } from "@/components/ActionForm";
 import { SectionShell } from "@/components/SectionShell";
 import { ServiceNav } from "@/components/ServiceNav";
 import { btn, btnDanger, btnGhost, card, input, label } from "@/components/ui";
+import { PagedTable } from "@/components/PagedTable";
+import { num } from "@/lib/sort";
 import {
   addShortcutLabour, addShortcutPart, deleteShortcut, removeShortcutLabour,
   removeShortcutPart, updateShortcut,
@@ -72,17 +74,14 @@ export default async function ShortcutPage({
               Leave rate and billing blank to use the shop rate and the order&apos;s billing mode.
             </p>
           </div>
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs uppercase tracking-wide text-steel">
-              <tr>
-                <th className="px-5 py-2">Work</th>
-                <th className="px-3 py-2 text-right">Hours</th>
-                <th className="px-3 py-2 text-right">Rate</th>
-                <th className="px-5 py-2"></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {labour.map((l) => (
+          <PagedTable
+            columns={[{key:"work",label:"Work",className:"px-5 py-2"},{key:"hours",label:"Hours",align:"right",className:"px-3 py-2"},{key:"rate",label:"Rate",align:"right",className:"px-3 py-2"},{key:"action",label:"Action",sortable:false,className:"px-5 py-2"}]}
+            sortValues={labour.map((l) => ({ work: l.description, hours: num(l.hours), rate: num(l.rate) }))}
+            colSpan={4}
+            empty="No labour. Parts-only shortcuts are fine."
+            bare
+            paged={false}
+            rows={labour.map((l) => (
                 <tr key={l.id}>
                   <td className="px-5 py-3">
                     <div className="font-medium">{l.description}</div>
@@ -102,11 +101,7 @@ export default async function ShortcutPage({
                   </td>
                 </tr>
               ))}
-              {labour.length === 0 && (
-                <tr><td colSpan={4} className="px-5 py-6 text-center text-steel">No labour. Parts-only shortcuts are fine.</td></tr>
-              )}
-            </tbody>
-          </table>
+          />
           <ActionForm action={addShortcutLabour} className="grid gap-3 border-t border-slate-100 bg-slate-50 p-4 sm:grid-cols-12">
             <input type="hidden" name="shortcut_id" value={shortcut.id} />
             <div className="sm:col-span-12">
@@ -144,18 +139,14 @@ export default async function ShortcutPage({
             <h2 className="font-semibold">Parts</h2>
             <p className="text-xs text-steel">Priced and reserved from live inventory when the shortcut is used.</p>
           </div>
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs uppercase tracking-wide text-steel">
-              <tr>
-                <th className="px-5 py-2">Part</th>
-                <th className="px-3 py-2 text-right">Qty</th>
-                <th className="px-3 py-2 text-right">Price</th>
-                <th className="px-3 py-2 text-right">Available</th>
-                <th className="px-5 py-2"></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {parts.map((p) => (
+          <PagedTable
+            columns={[{key:"part",label:"Part",className:"px-5 py-2"},{key:"qty",label:"Qty",align:"right",className:"px-3 py-2"},{key:"price",label:"Price",align:"right",className:"px-3 py-2"},{key:"available",label:"Available",align:"right",className:"px-3 py-2"},{key:"action",label:"Action",sortable:false,className:"px-5 py-2"}]}
+            sortValues={parts.map((p) => ({ part: p.description, qty: num(p.qty), price: num(p.unit_price), available: p.available }))}
+            colSpan={5}
+            empty="No parts. Labour-only shortcuts are fine."
+            bare
+            paged={false}
+            rows={parts.map((p) => (
                 <tr key={p.id}>
                   <td className="px-5 py-3">
                     <div className="font-medium">{p.description}</div>
@@ -175,11 +166,7 @@ export default async function ShortcutPage({
                   </td>
                 </tr>
               ))}
-              {parts.length === 0 && (
-                <tr><td colSpan={5} className="px-5 py-6 text-center text-steel">No parts. Labour-only shortcuts are fine.</td></tr>
-              )}
-            </tbody>
-          </table>
+          />
           <div className="space-y-3 border-t border-slate-100 bg-slate-50 p-4">
             <form className="flex gap-2">
               <input name="partq" defaultValue={partq} aria-label="Search parts"

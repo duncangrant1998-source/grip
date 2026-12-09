@@ -4,6 +4,8 @@ import { card } from "@/components/ui";
 import { dateTime } from "@/lib/format";
 import { StatusPill, ToAnswer, whenText } from "../../time/TimeOff";
 
+import { PagedTable } from "@/components/PagedTable";
+import { ts } from "@/lib/sort";
 export const dynamic = "force-dynamic";
 
 /**
@@ -33,18 +35,14 @@ export default async function AdminTimeOffPage() {
 
       <section className={`${card} overflow-x-auto`}>
         <h2 className="border-b border-slate-100 px-5 py-3 font-semibold">History</h2>
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase tracking-wide text-steel">
-            <tr>
-              <th className="px-5 py-2">Who</th>
-              <th className="px-3 py-2">Days</th>
-              <th className="px-3 py-2">Status</th>
-              <th className="px-3 py-2">Answered by</th>
-              <th className="px-5 py-2">Message</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {rest.map((r) => (
+        <PagedTable
+          columns={[{key:"who",label:"Who",className:"px-5 py-2"},{key:"days",label:"Days",className:"px-3 py-2"},{key:"status",label:"Status",className:"px-3 py-2"},{key:"answeredBy",label:"Answered by",className:"px-3 py-2"},{key:"message",label:"Message",className:"px-5 py-2"}]}
+          sortValues={rest.map((r) => ({ who: r.full_name, days: ts(r.from_date), status: r.status, answeredBy: r.decided_by_name, message: r.note }))}
+          colSpan={5}
+          empty="No answered requests yet."
+          bare
+          paged={false}
+          rows={rest.map((r) => (
               <tr key={r.id} className="align-top">
                 <td className="px-5 py-3 font-medium">{r.full_name}</td>
                 <td className="px-3 py-3 whitespace-nowrap">{whenText(r)}</td>
@@ -59,11 +57,7 @@ export default async function AdminTimeOffPage() {
                 </td>
               </tr>
             ))}
-            {rest.length === 0 && (
-              <tr><td colSpan={5} className="px-5 py-8 text-center text-steel">No answered requests yet.</td></tr>
-            )}
-          </tbody>
-        </table>
+        />
       </section>
     </div>
   );

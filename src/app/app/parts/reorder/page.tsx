@@ -6,6 +6,7 @@ import { ActionForm } from "@/components/ActionForm";
 import { btn, card } from "@/components/ui";
 import { createReorder } from "../orders/actions";
 
+import { PagedTable } from "@/components/PagedTable";
 export const dynamic = "force-dynamic";
 
 export default async function ReorderPage() {
@@ -42,18 +43,14 @@ export default async function ReorderPage() {
               <span className="text-xs text-steel">Assign a supplier to these parts to order them here.</span>
             )}
           </div>
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs uppercase tracking-wide text-steel">
-              <tr>
-                <th className="px-5 py-2">Part</th>
-                <th className="px-3 py-2 text-right">Available</th>
-                <th className="px-3 py-2 text-right">On order</th>
-                <th className="px-3 py-2 text-right">Reorder at</th>
-                <th className="px-5 py-2 text-right">Suggested order</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {g.items.map((i) => (
+          <PagedTable
+            columns={[{key:"part",label:"Part",className:"px-5 py-2"},{key:"available",label:"Available",align:"right",className:"px-3 py-2"},{key:"onOrder",label:"On order",align:"right",className:"px-3 py-2"},{key:"reorderAt",label:"Reorder at",align:"right",className:"px-3 py-2"},{key:"suggested",label:"Suggested order",align:"right",className:"px-5 py-2"}]}
+            sortValues={g.items.map((i) => ({ part: i.description, available: i.available, onOrder: i.on_order, reorderAt: i.reorder_point, suggested: i.suggested }))}
+            colSpan={5}
+            empty="Nothing to reorder."
+            bare
+            paged={false}
+            rows={g.items.map((i) => (
                 <tr key={i.id}>
                   <td className="px-5 py-2.5">
                     <Link href={`/app/parts/${i.id}`} className="font-medium hover:underline">{i.description}</Link>
@@ -65,8 +62,7 @@ export default async function ReorderPage() {
                   <td className="px-5 py-2.5 text-right font-semibold tabular-nums">{i.suggested}</td>
                 </tr>
               ))}
-            </tbody>
-          </table>
+          />
         </section>
       ))}
     </div>

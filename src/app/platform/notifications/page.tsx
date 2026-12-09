@@ -5,6 +5,8 @@ import { dateTime } from "@/lib/format";
 import { ActionForm } from "@/components/ActionForm";
 import { markAllNotificationsRead, markNotificationRead } from "./actions";
 
+import { ts } from "@/lib/sort";
+import { SortableList } from "@/components/SortableList";
 export const dynamic = "force-dynamic";
 
 const KIND_STYLE: Record<string, string> = {
@@ -27,8 +29,13 @@ export default async function NotificationsPage() {
         </div>
       )}
 
-      <div className="space-y-2">
-        {notifications.map((n) => (
+      <SortableList
+        as="div"
+        className="space-y-2"
+        fields={[{key:"date",label:"Date"},{key:"kind",label:"Kind"},{key:"shop",label:"Shop"},{key:"title",label:"Title"},{key:"status",label:"Read / Unread"}]}
+        sortValues={notifications.map((n) => ({ date: ts(n.created_at), kind: n.kind, shop: n.shop_name, title: n.title, status: n.is_read ? "Read" : "Unread" }))}
+        empty={<p className={`${card} px-5 py-4 text-sm text-steel`}>No notifications yet.</p>}
+        items={notifications.map((n) => (
           <div key={n.id} className={`${card} flex items-start justify-between gap-4 p-4 ${n.is_read ? "opacity-60" : ""}`}>
             <div>
               <div className="flex items-center gap-2">
@@ -49,10 +56,7 @@ export default async function NotificationsPage() {
             )}
           </div>
         ))}
-        {notifications.length === 0 && (
-          <p className={`${card} px-5 py-4 text-sm text-steel`}>No notifications yet.</p>
-        )}
-      </div>
+      />
     </div>
   );
 }

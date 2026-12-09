@@ -10,6 +10,8 @@ import { RolesMenu } from "@/components/RolesMenu";
 import { btn, card, input, label } from "@/components/ui";
 import { createStaff, removeStaff } from "../actions";
 
+import { PagedTable } from "@/components/PagedTable";
+import { num, ts } from "@/lib/sort";
 export const dynamic = "force-dynamic";
 
 export default async function StaffPage({
@@ -35,19 +37,15 @@ export default async function StaffPage({
       )}
 
       <div className={`${card} overflow-x-auto`}>
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-steel">
-            <tr>
-              <th className="px-4 py-3">Name</th>
-              <th className="px-4 py-3">Roles</th>
-              <th className="px-4 py-3">Sign-in</th>
-              <th className="px-3 py-3 text-right">Pay / hr</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3" />
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {staff.map((s) => (
+        <PagedTable
+          columns={[{key:"name",label:"Name"},{key:"roles",label:"Roles"},{key:"signIn",label:"Sign-in"},{key:"pay",label:"Pay / hr",align:"right",className:"px-3 py-3"},{key:"status",label:"Status"},{key:"action",label:"Action",sortable:false}]}
+          sortValues={staff.map((s) => ({ name: s.full_name, roles: s.user_id && s.role ? ROLE_LABELS[s.role] : null, signIn: s.email, pay: num(s.hourly_rate), status: !s.is_active ? "Inactive" : s.on_clock ? "On the clock" : "Off" }))}
+          colSpan={6}
+          empty="No staff yet."
+          bare
+          shaded
+          paged={false}
+          rows={staff.map((s) => (
               <ClickRow key={s.id} href={`/app/admin/staff/${s.id}`} className={s.is_active ? "" : "opacity-55"}>
                 <td className="px-4 py-3">
                   <Link href={`/app/admin/staff/${s.id}`} className="font-medium hover:underline">{s.full_name}</Link>
@@ -113,8 +111,7 @@ export default async function StaffPage({
                 </td>
               </ClickRow>
             ))}
-          </tbody>
-        </table>
+        />
       </div>
 
       {removed.length > 0 && (
@@ -122,18 +119,14 @@ export default async function StaffPage({
           <h2 className="border-b border-slate-100 px-5 py-3 font-semibold">
             Removed staff <span className="text-sm font-normal text-steel">({removed.length}) — kept on file</span>
           </h2>
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs uppercase tracking-wide text-steel">
-              <tr>
-                <th className="px-5 py-2">Name</th>
-                <th className="px-3 py-2">Was</th>
-                <th className="px-3 py-2 text-right">Hours on record</th>
-                <th className="px-3 py-2">Removed</th>
-                <th className="px-5 py-2">Note</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {removed.map((r) => (
+          <PagedTable
+            columns={[{key:"name",label:"Name",className:"px-5 py-2"},{key:"was",label:"Was",className:"px-3 py-2"},{key:"hours",label:"Hours on record",align:"right",className:"px-3 py-2"},{key:"removed",label:"Removed",className:"px-3 py-2"},{key:"note",label:"Note",className:"px-5 py-2"}]}
+            sortValues={removed.map((r) => ({ name: r.full_name, was: [r.job_title, r.role && ROLE_LABELS[r.role]].filter(Boolean).join(" · "), hours: num(r.hours), removed: ts(r.removed_at), note: r.removal_note }))}
+            colSpan={5}
+            empty="Nobody has been removed."
+            bare
+            paged={false}
+            rows={removed.map((r) => (
                 <ClickRow key={r.id} href={`/app/admin/staff/${r.id}`}>
                   <td className="px-5 py-3">
                     <Link href={`/app/admin/staff/${r.id}`} className="font-medium hover:underline">{r.full_name}</Link>
@@ -149,8 +142,7 @@ export default async function StaffPage({
                   <td className="px-5 py-3 text-steel">{r.removal_note ?? "—"}</td>
                 </ClickRow>
               ))}
-            </tbody>
-          </table>
+          />
         </section>
       )}
 

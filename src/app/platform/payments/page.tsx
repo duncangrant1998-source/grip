@@ -5,6 +5,8 @@ import { money, dateOnly, dateTime } from "@/lib/format";
 import { ActionForm } from "@/components/ActionForm";
 import { recordPayment, updatePaymentStatus } from "./actions";
 
+import { PagedTable } from "@/components/PagedTable";
+import { num, ts } from "@/lib/sort";
 export const dynamic = "force-dynamic";
 
 const STATUS_STYLE: Record<string, string> = {
@@ -75,20 +77,15 @@ export default async function PaymentsPage() {
       </section>
 
       <section className={`${card} overflow-hidden`}>
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-steel">
-            <tr>
-              <th className="px-4 py-2">Shop</th>
-              <th className="px-4 py-2 text-right">Amount</th>
-              <th className="px-4 py-2">Period</th>
-              <th className="px-4 py-2">Due</th>
-              <th className="px-4 py-2">Status</th>
-              <th className="px-4 py-2">Note</th>
-              <th className="px-4 py-2" />
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {payments.map((p) => (
+        <PagedTable
+          columns={[{key:"shop",label:"Shop",className:"px-4 py-2"},{key:"amount",label:"Amount",align:"right",className:"px-4 py-2"},{key:"period",label:"Period",className:"px-4 py-2"},{key:"due",label:"Due",className:"px-4 py-2"},{key:"status",label:"Status",className:"px-4 py-2"},{key:"note",label:"Note",className:"px-4 py-2"},{key:"action",label:"Action",sortable:false,className:"px-4 py-2"}]}
+          sortValues={payments.map((p) => ({ shop: p.shop_name, amount: num(p.amount), period: ts(p.period_start), due: ts(p.due_date), status: p.status, note: p.note }))}
+          colSpan={7}
+          empty="No payments recorded yet."
+          bare
+          shaded
+          paged={false}
+          rows={payments.map((p) => (
               <tr key={p.id} className="align-top">
                 <td className="px-4 py-3 font-medium">{p.shop_name}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{money(p.amount)}</td>
@@ -111,11 +108,7 @@ export default async function PaymentsPage() {
                 </td>
               </tr>
             ))}
-            {payments.length === 0 && (
-              <tr><td colSpan={7} className="px-4 py-8 text-center text-steel">No payments recorded yet.</td></tr>
-            )}
-          </tbody>
-        </table>
+        />
       </section>
     </div>
   );

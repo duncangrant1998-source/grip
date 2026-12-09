@@ -11,6 +11,7 @@ import { money } from "@/lib/format";
 import { RevenueChart } from "@/components/RevenueChart";
 import { btn, btnGhost, card, input, label } from "@/components/ui";
 
+import { PagedTable } from "@/components/PagedTable";
 export const dynamic = "force-dynamic";
 
 const pct = (n: number, d: number) => (d > 0 ? `${((n / d) * 100).toFixed(1)}%` : "—");
@@ -174,21 +175,26 @@ export default async function ReportsPage({
 
       {r.revenue.length > 0 && (
         <section className={`${card} overflow-x-auto`}>
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-steel">
+          <PagedTable
+            columns={[{key:"period",label:grain === "week" ? "Week of" : grain === "month" ? "Month" : "Day",className:"px-5 py-2.5"},...(!partsOnly ? [{key:"labour",label:"Labour",align:"right",className:"px-3 py-2.5"}] : []),{key:"parts",label:"Parts",align:"right",className:"px-3 py-2.5"},...(!partsOnly ? [{key:"total",label:"Total",align:"right",className:"px-3 py-2.5"}] : []),{key:"partsCost",label:"Parts cost",align:"right",className:"px-3 py-2.5"},...(!partsOnly ? [{key:"techPay",label:"Tech pay",align:"right",className:"px-3 py-2.5"}] : []),{key:"gross",label:"Gross profit",align:"right",className:"px-3 py-2.5"},{key:"tax",label:"Tax",align:"right",className:"px-5 py-2.5"}]}
+            sortValues={r.revenue.map((x) => { const pay = payrollByPeriod.get(x.period) ?? 0; return { period: x.period, labour: num(x.labour), parts: num(x.parts), total: num(x.labour) + num(x.parts), partsCost: num(x.parts_cost), techPay: pay, gross: num(x.parts) - num(x.parts_cost) + (partsOnly ? 0 : haveClock ? num(x.labour) - pay : num(x.labour)), tax: num(x.tax) }; })}
+            colSpan={(partsOnly ? 5 : 8)}
+            empty="Nothing was invoiced or sold in this range."
+            bare
+            paged={false}
+            footer={<tfoot className="border-t border-slate-200 font-semibold">
               <tr>
-                <th className="px-5 py-2.5">{grain === "week" ? "Week of" : grain === "month" ? "Month" : "Day"}</th>
-                {!partsOnly && <th className="px-3 py-2.5 text-right">Labour</th>}
-                <th className="px-3 py-2.5 text-right">Parts</th>
-                {!partsOnly && <th className="px-3 py-2.5 text-right">Total</th>}
-                <th className="px-3 py-2.5 text-right">Parts cost</th>
-                {!partsOnly && <th className="px-3 py-2.5 text-right">Tech pay</th>}
-                <th className="px-3 py-2.5 text-right">Gross profit</th>
-                <th className="px-5 py-2.5 text-right">Tax</th>
+                <td className="px-5 py-2.5">Total</td>
+                {!partsOnly && <td className="px-3 py-2.5 text-right tabular-nums">{money(labourRev)}</td>}
+                <td className="px-3 py-2.5 text-right tabular-nums">{money(partsRev)}</td>
+                {!partsOnly && <td className="px-3 py-2.5 text-right tabular-nums">{money(revenue)}</td>}
+                <td className="px-3 py-2.5 text-right tabular-nums">{money(partsCost)}</td>
+                {!partsOnly && <td className="px-3 py-2.5 text-right tabular-nums">{payroll ? money(payroll) : "—"}</td>}
+                <td className="px-3 py-2.5 text-right tabular-nums">{money(partsOnly ? partsProfit : gross)}</td>
+                <td className="px-5 py-2.5 text-right tabular-nums">{money(tax)}</td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {r.revenue.map((x) => {
+            </tfoot>}
+            rows={r.revenue.map((x) => {
                 const pay = payrollByPeriod.get(x.period) ?? 0;
                 const gp = num(x.parts) - num(x.parts_cost) + (partsOnly ? 0 : haveClock ? num(x.labour) - pay : num(x.labour));
                 return (
@@ -204,20 +210,7 @@ export default async function ReportsPage({
                   </tr>
                 );
               })}
-            </tbody>
-            <tfoot className="border-t border-slate-200 font-semibold">
-              <tr>
-                <td className="px-5 py-2.5">Total</td>
-                {!partsOnly && <td className="px-3 py-2.5 text-right tabular-nums">{money(labourRev)}</td>}
-                <td className="px-3 py-2.5 text-right tabular-nums">{money(partsRev)}</td>
-                {!partsOnly && <td className="px-3 py-2.5 text-right tabular-nums">{money(revenue)}</td>}
-                <td className="px-3 py-2.5 text-right tabular-nums">{money(partsCost)}</td>
-                {!partsOnly && <td className="px-3 py-2.5 text-right tabular-nums">{payroll ? money(payroll) : "—"}</td>}
-                <td className="px-3 py-2.5 text-right tabular-nums">{money(partsOnly ? partsProfit : gross)}</td>
-                <td className="px-5 py-2.5 text-right tabular-nums">{money(tax)}</td>
-              </tr>
-            </tfoot>
-          </table>
+          />
         </section>
       )}
 
@@ -231,21 +224,15 @@ export default async function ReportsPage({
               straight-time shop reads 100% by design). <b>Hours billed</b> is billed hours ÷ hours on the clock.
             </p>
           </div>
-          <table className="w-full min-w-[760px] text-sm">
-            <thead className="text-left text-xs uppercase tracking-wide text-steel">
-              <tr>
-                <th className="px-5 py-2.5">Technician</th>
-                <th className="px-3 py-2.5 text-right">Billed</th>
-                <th className="px-3 py-2.5 text-right">Spent</th>
-                <th className="px-3 py-2.5 text-right">Efficiency</th>
-                <th className="px-3 py-2.5 text-right">Clocked</th>
-                <th className="px-3 py-2.5 text-right">Hours billed</th>
-                <th className="px-3 py-2.5 text-right">Labour revenue</th>
-                <th className="px-5 py-2.5 text-right">Per clocked hr</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {r.techs.map((t) => {
+          <PagedTable
+            columns={[{key:"tech",label:"Technician",className:"px-5 py-2.5"},{key:"billed",label:"Billed",align:"right",className:"px-3 py-2.5"},{key:"spent",label:"Spent",align:"right",className:"px-3 py-2.5"},{key:"eff",label:"Efficiency",align:"right",className:"px-3 py-2.5"},{key:"clocked",label:"Clocked",align:"right",className:"px-3 py-2.5"},{key:"hoursBilled",label:"Hours billed",align:"right",className:"px-3 py-2.5"},{key:"revenue",label:"Labour revenue",align:"right",className:"px-3 py-2.5"},{key:"perHr",label:"Per clocked hr",align:"right",className:"px-5 py-2.5"}]}
+            sortValues={r.techs.map((t) => { const b = num(t.billed_hours), a = num(t.actual_hours), c = num(t.clocked_hours); return { tech: t.full_name, billed: b, spent: a, eff: a > 0 ? b / a : null, clocked: c, hoursBilled: c > 0 ? b / c : null, revenue: num(t.labour_revenue), perHr: c > 0 ? num(t.labour_revenue) / c : null }; })}
+            colSpan={8}
+            empty="No technicians yet. Mark staff as technicians under Administration → Staff."
+            bare
+            paged={false}
+            tableClassName="w-full min-w-[760px] text-sm"
+            rows={r.techs.map((t) => {
                 const b = num(t.billed_hours), a = num(t.actual_hours), c = num(t.clocked_hours);
                 const eff = a > 0 ? b / a : null;
                 return (
@@ -263,13 +250,7 @@ export default async function ReportsPage({
                   </tr>
                 );
               })}
-              {r.techs.length === 0 && (
-                <tr><td colSpan={8} className="px-5 py-6 text-center text-steel">
-                  No technicians yet. Mark staff as technicians under Administration → Staff.
-                </td></tr>
-              )}
-            </tbody>
-          </table>
+          />
         </section>
       )}
 

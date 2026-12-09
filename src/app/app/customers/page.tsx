@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PagedTable } from "@/components/PagedTable";
+import { num } from "@/lib/sort";
 import { ClickRow } from "@/components/ClickRow";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth";
@@ -116,16 +117,18 @@ export default async function CustomersPage({
       <PagedTable
         colSpan={6}
         empty={q ? "No customers match that search." : "No customers yet."}
-        head={
-          <tr>
-            <th className="px-4 py-3">Customer</th>
-            <th className="px-4 py-3">Email</th>
-            <th className="px-4 py-3">Phone</th>
-            <th className="px-4 py-3">Address</th>
-            <th className="px-4 py-3 text-right">Vehicles</th>
-            <th className="px-4 py-3 text-right">Open orders</th>
-          </tr>
-        }
+        columns={[
+          { key: "name", label: "Customer" },
+          { key: "email", label: "Email" },
+          { key: "phone", label: "Phone" },
+          { key: "address", label: "Address" },
+          { key: "vehicles", label: "Vehicles", align: "right" },
+          { key: "open", label: "Open orders", align: "right" },
+        ]}
+        sortValues={customers.map((c) => ({
+          name: c.display_name, email: c.email, phone: c.phone, address: c.address,
+          vehicles: num(c.vehicles), open: num(c.open_orders),
+        }))}
         rows={customers.map((c) => (
           <ClickRow key={c.id} href={`/app/customers/${c.id}`}>
             <td className="px-4 py-3 font-medium">
