@@ -3,15 +3,11 @@ import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth";
 import { can, canTransition, type WorkOrderStatus } from "@/lib/permissions";
 import { listOrders, ORDER_SCOPES, type OrderScope } from "@/lib/queries";
-import { dateTime, money } from "@/lib/format";
-import { ActionForm } from "@/components/ActionForm";
-import { ClickRow } from "@/components/ClickRow";
 import { SectionShell } from "@/components/SectionShell";
 import { ServiceNav } from "@/components/ServiceNav";
-import { StatusBadge } from "@/components/StatusBadge";
-import { btn, btnGhost, card, input } from "@/components/ui";
+import { btn, input } from "@/components/ui";
 import { LiveRefresh } from "@/components/LiveRefresh";
-import { transition } from "./actions";
+import { OrdersTable } from "./OrdersTable";
 
 export const dynamic = "force-dynamic";
 
@@ -86,55 +82,18 @@ export default async function OrdersPage({
         </div>
       </div>
 
-      <div className={`${card} overflow-x-auto`}>
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-steel">
-            <tr>
-              <th className="px-4 py-3">Order</th>
-              <th className="px-4 py-3">Customer</th>
-              <th className="px-4 py-3">Vehicle</th>
-              <th className="px-4 py-3">Concern</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3 text-right">Total</th>
-              <th className="px-4 py-3 text-right">Updated</th>
-              <th className="px-4 py-3 text-right">Move to next stage</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {orders.map((o) => {
-              const next = NEXT_STEP[o.status];
-              const may = next && canTransition(session.role, next.to, session.extraRoles);
-              return (
-                <ClickRow key={o.id} href={`/app/orders/${o.id}`}>
-                  <td className="px-4 py-3 font-medium">
-                    <Link href={`/app/orders/${o.id}`} className="hover:underline">#{o.number}</Link>
-                  </td>
-                  <td className="px-4 py-3">{o.customer_name}</td>
-                  <td className="px-4 py-3 text-steel">{o.vehicle}</td>
-                  <td className="max-w-md truncate px-4 py-3 text-steel">{o.concern}</td>
-                  <td className="px-4 py-3"><StatusBadge status={o.status} /></td>
-                  <td className="px-4 py-3 text-right tabular-nums">{money(o.total)}</td>
-                  <td className="px-4 py-3 text-right text-xs text-steel">{dateTime(o.updated_at)}</td>
-                  <td className="px-4 py-3 text-right">
-                    {may && next && (
-                      <ActionForm action={transition} className="inline-block">
-                        <input type="hidden" name="work_order_id" value={o.id} />
-                        <input type="hidden" name="to" value={next.to} />
-                        <button className={btnGhost}>{next.label}</button>
-                      </ActionForm>
-                    )}
-                  </td>
-                </ClickRow>
-              );
-            })}
-            {orders.length === 0 && (
-              <tr><td colSpan={8} className="px-4 py-10 text-center text-steel">
-                Nothing here{q ? " matches that search" : " right now"}.
-              </td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      <OrdersTable
+        emptyText={`Nothing here${q ? " matches that search" : " right now"}.`}
+        rows={orders.map((o) => {
+          const next = NEXT_STEP[o.status];
+          return {
+            id: o.id, number: o.number, customer_name: o.customer_name, vehicle: o.vehicle,
+            concern: o.concern, status: o.status, total: o.total,
+            updated_at: new Date(o.updated_at).toISOString(),
+            next: next && canTransition(session.role, next.to, session.extraRoles) ? next : null,
+          };
+        })}
+      />
     </div>
     </SectionShell>
   );
