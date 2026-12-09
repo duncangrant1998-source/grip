@@ -46,7 +46,7 @@ const edit = (
     ${o.mode ?? "flat_rate"}::grip.labour_billing_mode, ${o.tech ?? null}, ${o.taxable ?? true})`);
 
 const go = async (id: string, to: string) => {
-  const steps = ["quote", "approved", "in_progress", "completed", "invoiced"];
+  const steps = ["quote", "approved", "in_progress", "completed"];
   const from = steps.indexOf((await order(id)).status);
   for (const s of steps.slice(from + 1, steps.indexOf(to) + 1)) {
     await as("service_advisor", (tx) => tx`SELECT grip.transition_work_order(${id}, ${s}::grip.work_order_status)`);
@@ -208,19 +208,20 @@ describe("when labour can be edited", () => {
     }
   });
 
-  test("still open once the job is completed, because hours are corrected then", async () => {
+  test("open on a scheduled order too", async () => {
     const id = await newOrder();
     const l = await addLine(id);
-    await go(id, "completed");
+    await go(id, "approved");
+    await as("service_advisor", (tx) => tx`SELECT grip.transition_work_order(${id}, 'scheduled')`);
     await edit(l, { hours: 2.5 });
     expect(Number((await line(l)).billed_hours)).toBe(2.5);
     expect(Number((await order(id)).labour_subtotal)).toBe(250);
   });
 
-  test("locked for good once invoiced", async () => {
+  test("locked once completed, because completing the job issues the invoice", async () => {
     const id = await newOrder();
     const l = await addLine(id);
-    await go(id, "invoiced");
+    await go(id, "completed");
     await expect(edit(l, { hours: 9 })).rejects.toThrow(/cannot change labour/i);
     await expect(as("service_advisor", (tx) => tx`SELECT grip.remove_labour_line(${l})`))
       .rejects.toThrow(/cannot change labour/i);
@@ -247,9 +248,9 @@ describe("notes for the customer", () => {
     expect((await order(id)).notes).toBeNull();
   });
 
-  test("editable in every status except that they need an order to exist — even once invoiced", async () => {
+  test("editable in every status except that they need an order to exist — even once completed", async () => {
     const id = await newOrder();
-    await go(id, "invoiced");
+    await go(id, "completed");
     await notes(id, "Paid by e-transfer");
     expect((await order(id)).notes).toBe("Paid by e-transfer");
   });
@@ -293,9 +294,9 @@ describe("the concern and mileage", () => {
     expect(v2.current_mileage).toBe(60000);
   });
 
-  test("locked once invoiced", async () => {
+  test("locked once completed", async () => {
     const id = await newOrder();
-    await go(id, "invoiced");
+    await go(id, "completed");
     await expect(details(id, "late", null)).rejects.toThrow(/cannot be changed/i);
   });
 
@@ -339,9 +340,9 @@ describe("changing who the order is for", () => {
     expect((await order(id)).customer_id).toBe(shop.customerId);
   });
 
-  test("locked once invoiced", async () => {
+  test("locked once completed", async () => {
     const id = await newOrder();
-    await go(id, "invoiced");
+    await go(id, "completed");
     await expect(move(id, shop.customerId, secondVehicle)).rejects.toThrow(/cannot be changed/i);
   });
 

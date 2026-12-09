@@ -270,7 +270,7 @@ describe("the time clock", () => {
         RETURNING id`)[0].id as string;
     const open = await mk("in_progress", 9101);
     const open2 = await mk("approved", 9103);
-    const done = await mk("invoiced", 9102);
+    const done = await mk("completed", 9102);
     const startJob = (id: string) =>
       asTenant(app(), { tenantId: shop.tenantId, userId: shop.users.technician }, (tx) =>
         tx<Row[]>`SELECT grip.start_job_time(${id}) AS id`);

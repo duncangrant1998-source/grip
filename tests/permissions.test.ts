@@ -56,7 +56,7 @@ describe("technicians", () => {
 describe("who can steer a work order's lifecycle", () => {
   test("service desk and admin can take an order through every status", async () => {
     const { canTransition } = await import("../src/lib/permissions");
-    for (const to of ["approved", "in_progress", "completed", "invoiced", "paid", "cancelled"] as const) {
+    for (const to of ["approved", "scheduled", "in_progress", "completed", "paid", "closed", "cancelled"] as const) {
       expect(canTransition("service_advisor", to)).toBe(true);
       expect(canTransition("shop_admin", to)).toBe(true);
     }
@@ -66,14 +66,14 @@ describe("who can steer a work order's lifecycle", () => {
     const { canTransition } = await import("../src/lib/permissions");
     expect(canTransition("technician", "in_progress")).toBe(true);
     expect(canTransition("technician", "completed")).toBe(true);
-    for (const to of ["approved", "invoiced", "paid", "cancelled"] as const) {
+    for (const to of ["approved", "scheduled", "paid", "closed", "cancelled"] as const) {
       expect(canTransition("technician", to)).toBe(false);
     }
   });
 
   test("the parts desk adds lines but never moves the order", async () => {
     const { canTransition } = await import("../src/lib/permissions");
-    for (const to of ["approved", "in_progress", "completed", "invoiced", "paid", "cancelled"] as const) {
+    for (const to of ["approved", "scheduled", "in_progress", "completed", "paid", "closed", "cancelled"] as const) {
       expect(canTransition("parts_advisor", to)).toBe(false);
     }
   });
@@ -122,8 +122,8 @@ describe("admin-granted extra roles", () => {
 
   test("being also ticked for service advisor lets a technician move a work order fully, not just their own jobs", async () => {
     const { canTransition } = await import("../src/lib/permissions");
-    expect(canTransition("technician", "invoiced")).toBe(false);
-    expect(canTransition("technician", "invoiced", ["service_advisor"])).toBe(true);
+    expect(canTransition("technician", "paid")).toBe(false);
+    expect(canTransition("technician", "paid", ["service_advisor"])).toBe(true);
     expect(canTransition("technician", "cancelled", ["service_advisor"])).toBe(true);
   });
 

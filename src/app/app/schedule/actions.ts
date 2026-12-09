@@ -124,7 +124,7 @@ export async function scheduleWorkOrder(_prev: ActionState, form: FormData): Pro
         FROM grip.work_orders w WHERE w.id = ${a.work_order_id} FOR UPDATE OF w`;
       if (!wo) throw Object.assign(new Error("Work order not found."), { code: "P0001" });
       const live = !!wo.appointment_id && ["scheduled", "confirmed", "arrived"].includes(wo.appt_status ?? "");
-      if (!live && wo.status !== "approved") {
+      if (!live && !["approved", "scheduled"].includes(wo.status)) {
         throw Object.assign(new Error("Only an approved quote can be scheduled."), { code: "P0001" });
       }
 

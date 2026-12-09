@@ -62,9 +62,9 @@ export function listOrders(
       ${opts.scope === "quotes"
         ? tx`AND w.status = 'quote'`
         : opts.scope === "open"
-        ? tx`AND w.status IN ('approved', 'in_progress', 'completed')`
+        ? tx`AND w.status IN ('approved', 'scheduled', 'in_progress', 'completed', 'paid')`
         : opts.scope === "closed"
-          ? tx`AND w.status IN ('invoiced', 'paid', 'cancelled')`
+          ? tx`AND w.status IN ('closed', 'cancelled')`
           : tx``}
       ${opts.q
         ? tx`AND (w.number::text = ${opts.q}
@@ -81,7 +81,7 @@ export function listOrders(
 export type OrderDetail = {
   id: string; number: number; status: string; concern: string | null;
   mileage_in: number | null; created_at: Date; approved_at: Date | null;
-  completed_at: Date | null; invoiced_at: Date | null; paid_at: Date | null;
+  completed_at: Date | null; invoiced_at: Date | null; paid_at: Date | null; closed_at: Date | null;
   tax_rate_id: string | null; labour_billing_mode: "flat_rate" | "straight_time";
   exempt_reason: string | null; exempt_reference: string | null; is_exempt: boolean;
   labour_subtotal: string; parts_subtotal: string; subtotal: string;
@@ -134,7 +134,7 @@ export async function getOrder(session: Session, id: string) {
   return inShop(session, async (tx) => {
     const [order] = await tx<OrderDetail[]>`
       SELECT w.id, w.number, w.status, w.concern, w.mileage_in, w.created_at,
-             w.approved_at, w.completed_at, w.invoiced_at, w.paid_at,
+             w.approved_at, w.completed_at, w.invoiced_at, w.paid_at, w.closed_at,
              w.tax_rate_id, w.labour_billing_mode,
              w.exempt_reason, w.exempt_reference,
              grip.rate_is_exempt(w.tax_rate_id) AS is_exempt,

@@ -151,7 +151,7 @@ export async function getPart(session: Session, id: string) {
       JOIN grip.work_orders w ON w.id = pl.work_order_id
       JOIN grip.customers c ON c.id = w.customer_id
       WHERE pl.part_id = ${id} AND (pl.qty_reserved > 0 OR pl.qty_backordered > 0)
-        AND w.status IN ('quote', 'approved', 'in_progress')
+        AND w.status IN ('quote', 'approved', 'scheduled', 'in_progress')
       ORDER BY w.number`;
 
     const onOrder = await tx<
@@ -358,8 +358,8 @@ export type PartsOrderRow = {
 /**
  * Work orders from the parts desk's point of view.
  *
- *   open     — the vehicle is in the shop now: an order that is approved, under
- *              way or finished-but-not-invoiced, or a quote for a walk-in or for
+ *   open     — the vehicle is in the shop now: an order that is approved, scheduled,
+ *              under way or just completed, or a quote for a walk-in or for
  *              someone whose appointment has begun
  *   incoming — the vehicle is booked but has not arrived: a quote or approved
  *              order tied to a scheduled or confirmed appointment
@@ -386,8 +386,8 @@ export function partsWorkOrders(session: Session, kind: "open" | "incoming") {
     JOIN grip.vehicles  v ON v.id = w.vehicle_id
     LEFT JOIN grip.appointments a ON a.id = w.appointment_id
     WHERE ${kind === "incoming"
-      ? tx`w.status IN ('quote', 'approved') AND a.status IN ('scheduled', 'confirmed')`
-      : tx`w.status IN ('quote', 'approved', 'in_progress', 'completed')
+      ? tx`w.status IN ('quote', 'approved', 'scheduled') AND a.status IN ('scheduled', 'confirmed')`
+      : tx`w.status IN ('quote', 'approved', 'scheduled', 'in_progress', 'completed')
             AND (a.id IS NULL OR a.status NOT IN ('scheduled', 'confirmed'))`}
     ORDER BY ${kind === "incoming" ? tx`a.starts_at` : tx`w.updated_at DESC`}
     LIMIT 200`);

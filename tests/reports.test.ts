@@ -4,11 +4,11 @@
  *
  *   Shop timezone America/Vancouver (UTC-7 in March 2030).
  *
- *   WO A  invoiced 03-12 10:00  labour $300 (tech Alex 3.0 billed / 2.0 actual @ $100)
+ *   WO A  completed 03-12 10:00  labour $300 (tech Alex 3.0 billed / 2.0 actual @ $100)
  *                               parts   $200 (2 x $100, cost $60 each = $120)  tax $60
  *   WO B  paid     03-12 23:30  labour $100 (tech Pat 1.0 billed / 1.25 actual)  tax $12
- *   WO C  invoiced 03-13 00:30  labour  $80, tax $9.60                           (next local day)
- *   quote / in_progress / cancelled orders                                       (count for nothing)
+ *   WO C  completed 03-13 00:30  labour  $80, tax $9.60                           (next local day)
+ *   quote / scheduled / in_progress / cancelled orders                                       (count for nothing)
  *   counter sale completed 03-12 12:00   subtotal $50, tax $6, cost $20
  *   counter sale still open                                                      (counts for nothing)
  */
@@ -102,7 +102,7 @@ beforeAll(async () => {
 
   // March 2030 is PDT (UTC-7): local 10:00 = 17:00Z, local 23:30 = 06:30Z next day.
   await wo(shop, {
-    status: "invoiced", at: "2030-03-12T17:00:00Z", labour: 300, parts: 200, tax: 60,
+    status: "completed", at: "2030-03-12T17:00:00Z", labour: 300, parts: 200, tax: 60,
     lines: [{ tech: alex, billed: 3, actual: 2, rate: 100 }],
     partLines: [{ qty: 2, price: 100, cost: 60 }],
   });
@@ -111,7 +111,7 @@ beforeAll(async () => {
     lines: [{ tech: pat, billed: 1, actual: 1.25, rate: 100 }],
   });
   await wo(shop, {
-    status: "invoiced", at: "2030-03-13T07:30:00Z", labour: 80, tax: 9.6,
+    status: "completed", at: "2030-03-13T07:30:00Z", labour: 80, tax: 9.6,
     lines: [{ tech: alex, billed: 0.8, actual: 0.8, rate: 100 }],
   });
   await wo(shop, { status: "quote", labour: 999, parts: 999 });
@@ -127,7 +127,7 @@ beforeAll(async () => {
   await clock(shop, alex, "2030-03-13T15:00:00Z", null);                      // still on the clock
 
   // Another shop with its own money, which must never appear in this one's reports.
-  await wo(other, { status: "invoiced", at: "2030-03-12T17:00:00Z", labour: 5000, parts: 5000, tax: 1200 });
+  await wo(other, { status: "completed", at: "2030-03-12T17:00:00Z", labour: 5000, parts: 5000, tax: 1200 });
 });
 
 afterAll(async () => {
@@ -149,7 +149,7 @@ describe("revenue", () => {
     expect(num(day12.billed_hours)).toBe(4);
     expect(Number(day12.documents)).toBe(3);
 
-    // WO C was invoiced at 00:30 local on 03-13, even though it is 07:30Z.
+    // WO C was completed at 00:30 local on 03-13, even though it is 07:30Z.
     expect(num(day13.labour)).toBe(80);
     expect(num(day13.parts)).toBe(0);
     expect(Number(day13.documents)).toBe(1);
@@ -178,13 +178,20 @@ describe("revenue", () => {
     expect(after.reduce((s, r) => s + num(r.labour), 0)).toBe(80);
   });
 
+  test("a closed order still counts; a scheduled one does not", async () => {
+    await wo(shop, { status: "closed", at: "2030-04-10T17:00:00Z", labour: 70 });
+    await wo(shop, { status: "scheduled", labour: 9999 });
+    const rows = await revenue("2030-04-10", "2030-04-11");
+    expect(rows.reduce((t, r) => t + num(r.labour), 0)).toBe(70);
+  });
+
   test("an empty range is simply empty", async () => {
     expect(await revenue("2030-06-01", "2030-06-08")).toHaveLength(0);
   });
 
   test("the same instant lands on a different day in a different timezone", async () => {
     // 2030-03-13T04:30Z is 21:30 on 03-12 in Vancouver but 00:30 on 03-13 in Toronto.
-    await wo(shop, { status: "invoiced", at: "2030-03-13T04:30:00Z", labour: 1000 });
+    await wo(shop, { status: "completed", at: "2030-03-13T04:30:00Z", labour: 1000 });
     const dayOf = async () => {
       const rows = await revenue("2030-03-12", "2030-03-14");
       return rows.find((r) => num(r.labour) === 1400 || num(r.labour) === 1080)?.period;
@@ -268,9 +275,9 @@ describe("projection", () => {
     await owner()`DELETE FROM grip.work_orders WHERE tenant_id = ${shop.tenantId}`;
     await owner()`DELETE FROM grip.counter_sales WHERE tenant_id = ${shop.tenantId}`;
 
-    await wo(shop, { status: "invoiced", at: new Date().toISOString(), labour: 100, parts: 100 });
-    await wo(shop, { status: "invoiced", at: new Date(Date.now() - 10 * 864e5).toISOString(), labour: 400 });
-    await wo(shop, { status: "invoiced", at: new Date(Date.now() - 60 * 864e5).toISOString(), labour: 5000 }); // too old
+    await wo(shop, { status: "completed", at: new Date().toISOString(), labour: 100, parts: 100 });
+    await wo(shop, { status: "completed", at: new Date(Date.now() - 10 * 864e5).toISOString(), labour: 400 });
+    await wo(shop, { status: "completed", at: new Date(Date.now() - 60 * 864e5).toISOString(), labour: 5000 }); // too old
     await wo(shop, { status: "in_progress", labour: 300, parts: 50 });
     await wo(shop, { status: "approved", labour: 100 });
     await wo(shop, { status: "quote", labour: 700 });

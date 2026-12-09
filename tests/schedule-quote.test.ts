@@ -1,5 +1,5 @@
 /**
- * Scheduling an approved quote: the same database steps as the scheduleWorkOrder
+ * Scheduling an approved quote (which moves it to the scheduled stage): the same database steps as the scheduleWorkOrder
  * action, run as the restricted app role. A quote with no booking gets one and is
  * linked to it, and a clash with another booking leaves the order unscheduled.
  */
@@ -53,12 +53,39 @@ afterAll(async () => {
 });
 
 describe("scheduling an approved quote", () => {
-  test("books the slot, links it and leaves the order approved", async () => {
+  test("books the slot, links it and moves the order to scheduled", async () => {
     const order = await approvedQuote();
     await schedule(order, "2031-05-01 09:00");
     const after = await orderOf(order);
-    expect(after.status).toBe("approved");
+    expect(after.status).toBe("scheduled");
     expect(after.appointment_id).not.toBeNull();
+  });
+
+  test("approving a quote that already holds a booking schedules it straight away", async () => {
+    const [{ id }] = await as((tx) => tx<Row[]>`
+      SELECT grip.create_appointment_with_order(${shop.customerId}, ${shop.vehicleId},
+        ${"2031-05-03 09:00"}::text::timestamp, 60, ${bay}, NULL, 'Brakes') AS id`);
+    expect((await orderOf(id)).status).toBe("quote");
+    await as((tx) => tx`SELECT grip.transition_work_order(${id}, 'approved')`);
+    expect((await orderOf(id)).status).toBe("scheduled");
+  });
+
+  test("cancelling the booking drops a scheduled order back to approved", async () => {
+    const order = await approvedQuote();
+    await schedule(order, "2031-05-04 09:00");
+    const { appointment_id } = await orderOf(order);
+    await as((tx) => tx`SELECT grip.set_appointment_status(${appointment_id}, 'cancelled')`);
+    expect((await orderOf(order)).status).toBe("approved");
+  });
+
+  test("starting a scheduled job starts its appointment", async () => {
+    const order = await approvedQuote();
+    await schedule(order, "2031-05-05 09:00");
+    const { appointment_id } = await orderOf(order);
+    await as((tx) => tx`SELECT grip.transition_work_order(${order}, 'in_progress')`);
+    expect((await orderOf(order)).status).toBe("in_progress");
+    const [a] = await owner()<Row[]>`SELECT status FROM grip.appointments WHERE id = ${appointment_id}`;
+    expect(a.status).toBe("in_progress");
   });
 
   test("a taken bay is refused and nothing is linked", async () => {

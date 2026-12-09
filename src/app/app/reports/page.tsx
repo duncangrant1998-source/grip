@@ -111,7 +111,7 @@ export default async function ReportsPage({
       </form>
 
       <p className="rounded-md bg-slate-100 px-4 py-2.5 text-xs text-slate-600">
-        Revenue counts work orders when they are <b>invoiced</b> and counter sales when they are <b>completed</b>,
+        Revenue counts work orders when they are <b>completed</b> (completing a job issues its invoice) and counter sales when they are <b>completed</b>,
         on the shop&apos;s calendar day, before tax. Quotes, open jobs and cancelled orders are not included.
       </p>
 
@@ -290,7 +290,7 @@ export default async function ReportsPage({
             <div>
               <div className="text-xs text-steel">Work in progress</div>
               <div className="text-2xl font-bold tabular-nums">{money(p.wip_value)}</div>
-              <div className="text-xs text-steel">{p.wip_orders} approved, started or finished but not yet invoiced</div>
+              <div className="text-xs text-steel">{p.wip_orders} approved, scheduled or started but not yet completed</div>
             </div>
             <div>
               <div className="text-xs text-steel">Quotes outstanding</div>

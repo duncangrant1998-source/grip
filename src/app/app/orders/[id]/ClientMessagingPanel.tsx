@@ -20,7 +20,7 @@ const STATUS_STYLE: Record<string, string> = {
  * Only shows up when all three are true: this role may send client
  * messages at all (permissions.ts), the shop has actually turned the
  * add-on on (not just requested it), and the order is open — approved,
- * in_progress or completed, the same bucket the orders list calls "open".
+ * scheduled, in_progress or completed.
  * A quote has nothing to tell a customer yet; a closed order is done.
  */
 export async function ClientMessagingPanel({
@@ -33,7 +33,7 @@ export async function ClientMessagingPanel({
   customerPhone: string | null;
 }) {
   if (!can(session.role, "clientMessaging.send", session.extraRoles)) return null;
-  if (!["approved", "in_progress", "completed"].includes(orderStatus)) return null;
+  if (!["approved", "scheduled", "in_progress", "completed"].includes(orderStatus)) return null;
   if (!(await addonIsActive(session, "client_messaging"))) return null;
 
   const messages = await listClientMessages(session, workOrderId);

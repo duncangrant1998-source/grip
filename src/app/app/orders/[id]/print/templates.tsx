@@ -194,7 +194,7 @@ export function MinimalTemplate(p: PrintProps) {
 // --- shared pieces ---------------------------------------------------------------------
 
 function StatusBadge({ order, inverted }: { order: Order; inverted?: boolean }) {
-  if (order.status === "paid") {
+  if (order.status === "paid" || order.status === "closed") {
     return (
       <div className={`mt-1 inline-block rounded border px-2 py-0.5 text-xs font-bold uppercase ${
         inverted ? "border-emerald-400 text-emerald-300" : "border-emerald-600 text-emerald-700"

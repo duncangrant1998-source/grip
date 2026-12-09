@@ -17,8 +17,8 @@ export const dynamic = "force-dynamic";
 
 const SCOPES = {
   quotes: { title: "Quotes", blurb: "Waiting for the customer to approve." },
-  open: { title: "Open orders", blurb: "Approved, in the bay, or finished and waiting to be invoiced." },
-  closed: { title: "Closed orders", blurb: "Invoiced, paid or cancelled." },
+  open: { title: "Open orders", blurb: "Approved, scheduled, in the bay, or finished and waiting to be paid or closed." },
+  closed: { title: "Closed orders", blurb: "Closed or cancelled." },
   all: { title: "All work orders", blurb: "" },
 } as const;
 type Scope = keyof typeof SCOPES;
@@ -27,9 +27,10 @@ type Scope = keyof typeof SCOPES;
 const NEXT_STEP: Record<string, { to: WorkOrderStatus; label: string } | undefined> = {
   quote: { to: "approved", label: "Approve" },
   approved: { to: "in_progress", label: "Start work" },
+  scheduled: { to: "in_progress", label: "Start work" },
   in_progress: { to: "completed", label: "Complete" },
-  completed: { to: "invoiced", label: "Invoice" },
-  invoiced: { to: "paid", label: "Mark paid" },
+  completed: { to: "paid", label: "Mark paid" },
+  paid: { to: "closed", label: "Close" },
 };
 
 export default async function OrdersPage({

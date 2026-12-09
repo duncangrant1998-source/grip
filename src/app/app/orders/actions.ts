@@ -450,7 +450,7 @@ export async function setLabourMode(_prev: ActionState, form: FormData): Promise
 export async function transition(_prev: ActionState, form: FormData): Promise<ActionState> {
   const parsed = z.object({
     work_order_id: uuid,
-    to: z.enum(["approved", "in_progress", "completed", "invoiced", "paid", "cancelled"]),
+    to: z.enum(["approved", "scheduled", "in_progress", "completed", "paid", "closed", "cancelled"]),
   }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return bad(parsed);
   const t = parsed.data;
@@ -472,7 +472,7 @@ export async function transition(_prev: ActionState, form: FormData): Promise<Ac
 export async function changeStatus(_prev: ActionState, form: FormData): Promise<ActionState> {
   const parsed = z.object({
     work_order_id: uuid,
-    to: z.enum(["quote", "approved", "in_progress", "completed", "invoiced", "paid", "cancelled"],
+    to: z.enum(["quote", "approved", "scheduled", "in_progress", "completed", "paid", "closed", "cancelled"],
       { errorMap: () => ({ message: "Choose a status first." }) }),
   }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return bad(parsed);
@@ -497,7 +497,8 @@ export async function changeStatus(_prev: ActionState, form: FormData): Promise<
 
 /**
  * Why this order carries no HST. Required before an exempt order can be
- * invoiced — the database enforces that, this is the form behind it.
+ * completed (completing issues the invoice) — the database enforces that, this
+ * is the form behind it.
  */
 export async function setExemption(_prev: ActionState, form: FormData): Promise<ActionState> {
   const parsed = z.object({

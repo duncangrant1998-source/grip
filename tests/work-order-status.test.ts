@@ -59,7 +59,7 @@ describe("set_work_order_status", () => {
     expect((await get(id)).status).toBe("paid");
     expect(await stock()).toEqual([8, 0]);
 
-    await set(id, "invoiced");
+    await set(id, "completed");
     expect((await get(id)).paid_at).toBeNull();
     expect((await get(id)).invoiced_at).not.toBeNull();
     expect(await stock()).toEqual([8, 0]);
@@ -98,10 +98,60 @@ describe("set_work_order_status", () => {
     expect(await stock()).toEqual([10, 0]);
   });
 
+  test("forward to closed stamps each stage; moving back withdraws the later ones", async () => {
+    const id = await orderWithParts(1);
+    await set(id, "closed");
+    let wo = await get(id);
+    expect(wo.status).toBe("closed");
+    for (const k of ["approved_at", "completed_at", "invoiced_at", "paid_at", "closed_at"]) {
+      expect(wo[k]).not.toBeNull();
+    }
+
+    await set(id, "paid");
+    wo = await get(id);
+    expect([wo.status, wo.closed_at === null, wo.paid_at === null]).toEqual(["paid", true, false]);
+
+    await set(id, "in_progress");
+    wo = await get(id);
+    // Pulling the order out of completed withdraws the invoice too.
+    expect([wo.completed_at, wo.invoiced_at, wo.paid_at, wo.closed_at]).toEqual([null, null, null, null]);
+    expect(wo.approved_at).not.toBeNull();
+    await set(id, "cancelled");
+  });
+
+  test("scheduled is optional on the way past, and can be chosen by hand", async () => {
+    const id = await orderWithParts(1);
+    await set(id, "in_progress");                  // no booking: straight through
+    expect((await get(id)).status).toBe("in_progress");
+
+    await set(id, "scheduled");                    // back to it, by hand
+    expect((await get(id)).status).toBe("scheduled");
+    expect((await get(id)).approved_at).not.toBeNull();
+
+    await set(id, "quote");
+    await set(id, "scheduled");                    // forward to it from a quote
+    expect((await get(id)).status).toBe("scheduled");
+    await set(id, "cancelled");
+  });
+
+  test("completing from scheduled still consumes the stock once", async () => {
+    const id = await orderWithParts(2);
+    await set(id, "scheduled");
+    expect(await stock()).toEqual([10, 2]);
+    await set(id, "completed");
+    expect(await stock()).toEqual([8, 0]);
+    await set(id, "cancelled");
+    expect(await stock()).toEqual([10, 0]);
+  });
+
   test("who is offered what", () => {
-    expect(statusChoices("technician", "completed")).toEqual(["in_progress"]);
+    expect(statusChoices("technician", "scheduled")).toEqual(["in_progress", "completed"]);
+    expect(statusChoices("technician", "in_progress")).toEqual(["completed"]);
+    // Pulling an order out of completed withdraws its invoice: not a technician's call.
+    expect(statusChoices("technician", "completed")).toEqual([]);
     expect(statusChoices("technician", "paid")).toEqual([]);
     expect(statusChoices("service_advisor", "paid")).toContain("quote");
+    expect(statusChoices("service_advisor", "closed")).toContain("scheduled");
     expect(statusChoices("parts_advisor", "quote")).toEqual([]);
   });
 });

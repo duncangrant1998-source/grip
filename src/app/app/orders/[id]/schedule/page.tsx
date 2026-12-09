@@ -41,7 +41,7 @@ export default async function ScheduleWorkOrderPage({
   ]);
   const held = existing?.appt;
   const booked = held && ["scheduled", "confirmed", "arrived"].includes(held.status) ? held : null;
-  if (!booked && order.status !== "approved") redirect(`/app/orders/${order.id}`);
+  if (!booked && !["approved", "scheduled"].includes(order.status)) redirect(`/app/orders/${order.id}`);
 
   // The date on the form is the date the calendar shows.
   const view = calendarViewName(sp.view);

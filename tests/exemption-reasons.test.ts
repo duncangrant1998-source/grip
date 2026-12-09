@@ -61,7 +61,7 @@ const setExempt = (id: string, reason: string | null, reference: string | null =
 
 /** Walks the order forward to `last`, picking up from wherever it already is. */
 const advanceTo = async (id: string, last: string) => {
-  const steps = ["quote", "approved", "in_progress", "completed", "invoiced"];
+  const steps = ["quote", "approved", "in_progress", "completed"];
   const from = steps.indexOf((await get(id)).status);
   for (const to of steps.slice(from + 1, steps.indexOf(last) + 1)) {
     await as("service_advisor", (tx) => tx`
@@ -119,26 +119,26 @@ describe("what counts as exempt", () => {
       SELECT grip.rate_is_exempt(${shop.taxRateId}) AS ex`);
     expect(row.ex).toBe(false);
 
-    // And such an order invoices without a reason.
+    // And such an order completes (issuing its invoice) without a reason.
     const id = await newOrder();
     await addWork(id);
-    await advanceTo(id, "invoiced");
-    expect((await get(id)).status).toBe("invoiced");
+    await advanceTo(id, "completed");
+    expect((await get(id)).status).toBe("completed");
     await as("shop_admin", (tx) => tx`SELECT grip.set_hst_rate(1300)`);
   });
 });
 
 describe("no unexplained exempt invoice leaves the building", () => {
-  test("invoicing is refused while the reason is missing", async () => {
+  test("completing (which issues the invoice) is refused while the reason is missing", async () => {
     const id = await newOrder();
     await addWork(id);
     await setExempt(id, null);
     await as("service_advisor", (tx) => tx`SELECT grip.set_work_order_tax(${id}, ${exemptId})`);
-    await advanceTo(id, "completed");
+    await advanceTo(id, "in_progress");
 
     await expect(as("service_advisor", (tx) => tx`
-      SELECT grip.transition_work_order(${id}, 'invoiced')`)).rejects.toThrow(/record why it is exempt/i);
-    expect((await get(id)).status).toBe("completed");
+      SELECT grip.transition_work_order(${id}, 'completed')`)).rejects.toThrow(/record why it is exempt/i);
+    expect((await get(id)).status).toBe("in_progress");
   });
 
   test("and goes through once it is recorded", async () => {
@@ -146,10 +146,10 @@ describe("no unexplained exempt invoice leaves the building", () => {
     await addWork(id);
     await as("service_advisor", (tx) => tx`SELECT grip.set_work_order_tax(${id}, ${exemptId})`);
     await setExempt(id, "status_card", "1234567890");
-    await advanceTo(id, "invoiced");
+    await advanceTo(id, "completed");
 
     const wo = await get(id);
-    expect(wo.status).toBe("invoiced");
+    expect(wo.status).toBe("completed");
     expect(wo.exempt_reason).toBe("status_card");
     expect(wo.exempt_reference).toBe("1234567890");
     expect(Number(wo.tax_total)).toBe(0);
@@ -158,9 +158,9 @@ describe("no unexplained exempt invoice leaves the building", () => {
   test("a taxed invoice needs no reason", async () => {
     const id = await newOrder();
     await addWork(id);
-    await advanceTo(id, "invoiced");
+    await advanceTo(id, "completed");
     const wo = await get(id);
-    expect(wo.status).toBe("invoiced");
+    expect(wo.status).toBe("completed");
     expect(wo.exempt_reason).toBeNull();
     expect(Number(wo.tax_total)).toBe(26);
   });
@@ -229,7 +229,7 @@ describe("keeping the reason and the rate in step", () => {
     await addWork(id);
     await as("service_advisor", (tx) => tx`SELECT grip.set_work_order_tax(${id}, ${exemptId})`);
     await setExempt(id, "government", "GOV-99");
-    await advanceTo(id, "invoiced");
+    await advanceTo(id, "completed");
 
     await expect(setExempt(id, "other")).rejects.toThrow();
     expect((await get(id)).exempt_reason).toBe("government");
@@ -291,18 +291,18 @@ describe("a customer's standing exemption", () => {
     expect(Number(wo.tax_total)).toBe(0);
   });
 
-  test("and that order cannot be invoiced until the renewal is recorded", async () => {
+  test("and that order cannot be completed until the renewal is recorded", async () => {
     const c = await exemptCustomer("Renewal Needed", "status_card", "780", await shopDay(-2));
     const id = await newOrder(c.customerId, c.vehicleId);
     await addWork(id);
-    await advanceTo(id, "completed");
+    await advanceTo(id, "in_progress");
 
     await expect(as("service_advisor", (tx) => tx`
-      SELECT grip.transition_work_order(${id}, 'invoiced')`)).rejects.toThrow(/record why it is exempt/i);
+      SELECT grip.transition_work_order(${id}, 'completed')`)).rejects.toThrow(/record why it is exempt/i);
 
     await setExempt(id, "status_card", "780-renewed");
-    await advanceTo(id, "invoiced");
-    expect((await get(id)).status).toBe("invoiced");
+    await advanceTo(id, "completed");
+    expect((await get(id)).status).toBe("completed");
   });
 
   test("a lapsed card on a counter sale leaves it unexplained too", async () => {
@@ -314,7 +314,7 @@ describe("a customer's standing exemption", () => {
     expect(sale.exempt_reason).toBeNull();
   });
 
-  test("an exempt customer with no reason on file stays exempt, and is stopped at invoicing", async () => {
+  test("an exempt customer with no reason on file stays exempt, and is stopped at completion", async () => {
     // The shape left by data from before reasons existed.
     const [c] = await owner()<Row[]>`
       INSERT INTO grip.customers (tenant_id, display_name, tax_rate_id)
@@ -328,20 +328,20 @@ describe("a customer's standing exemption", () => {
     expect((await get(id)).tax_rate_id).toBe(exemptId);
     expect(Number((await get(id)).tax_total)).toBe(0);
 
-    await advanceTo(id, "completed");
+    await advanceTo(id, "in_progress");
     await expect(as("service_advisor", (tx) => tx`
-      SELECT grip.transition_work_order(${id}, 'invoiced')`)).rejects.toThrow(/record why it is exempt/i);
+      SELECT grip.transition_work_order(${id}, 'completed')`)).rejects.toThrow(/record why it is exempt/i);
   });
 
-  test("the reason can be recorded on a completed order, right before invoicing", async () => {
+  test("the reason can be recorded on an order in progress, right before completing it", async () => {
     const id = await newOrder();
     await addWork(id);
     await as("service_advisor", (tx) => tx`SELECT grip.set_work_order_tax(${id}, ${exemptId})`);
-    await advanceTo(id, "completed");
+    await advanceTo(id, "in_progress");
 
     await setExempt(id, "internal", null);
-    await advanceTo(id, "invoiced");
-    expect((await get(id)).status).toBe("invoiced");
+    await advanceTo(id, "completed");
+    expect((await get(id)).status).toBe("completed");
   });
 });
 

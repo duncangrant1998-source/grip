@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { requireSession, inShop } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { getOrder } from "@/lib/queries";
+import { isInvoiced } from "@/lib/format";
 import type { InvoiceLogoPosition, InvoiceTemplate } from "@/lib/admin-queries";
 import { PrintButton } from "@/components/PrintButton";
 import { ClassicTemplate, ModernTemplate, MinimalTemplate } from "./templates";
@@ -10,7 +11,7 @@ import { ClassicTemplate, ModernTemplate, MinimalTemplate } from "./templates";
 export const dynamic = "force-dynamic";
 
 /**
- * The customer-facing document. It is a quote until the job is invoiced, and an
+ * The customer-facing document. It is a quote until the job is completed, and an
  * invoice after. Deliberately shows no part cost, no actual hours and no
  * internal notes — only what the customer is charged.
  *
@@ -41,7 +42,7 @@ export default async function PrintPage({ params }: { params: Promise<{ id: stri
     FROM grip.tenants t LEFT JOIN grip.tenant_settings s ON s.tenant_id = t.id
     WHERE t.id = ${session.tenantId}`);
 
-  const isInvoice = ["invoiced", "paid"].includes(order.status);
+  const isInvoice = isInvoiced(order.status);
   const docTitle = isInvoice ? "Invoice" : "Quote";
   const docDate = order.invoiced_at ?? order.created_at;
 

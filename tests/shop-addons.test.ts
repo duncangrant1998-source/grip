@@ -81,11 +81,11 @@ describe("sending a client message, once the add-on is active", () => {
     ).rejects.toThrow(/only available while a work order is open/i);
   });
 
-  test("rejects once the order is closed (invoiced)", async () => {
-    const invoicedId = await createWorkOrder(shop, "invoiced");
+  test("rejects once the order is closed", async () => {
+    const closedId = await createWorkOrder(shop, "closed");
     await expect(
       as("service_advisor", (tx) => tx`
-        SELECT grip.send_client_message(${invoicedId}, 'email'::grip.message_channel, 'hi')`),
+        SELECT grip.send_client_message(${closedId}, 'email'::grip.message_channel, 'hi')`),
     ).rejects.toThrow(/only available while a work order is open/i);
   });
 

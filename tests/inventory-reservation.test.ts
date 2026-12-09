@@ -103,12 +103,12 @@ describe("reserving", () => {
     expect(line.qty_backordered).toBe(2);
   });
 
-  test("cannot add parts to an invoiced order", async () => {
-    const wo = await createWorkOrder(shop, "invoiced");
+  test("cannot add parts to a completed (invoiced) order", async () => {
+    const wo = await createWorkOrder(shop, "completed");
     await expect(
       as("parts_advisor", (tx) => tx`
         SELECT grip.add_part_to_work_order(${wo}, ${shop.parts["BP-1234"]}, 1, ${shop.users.parts_advisor})`),
-    ).rejects.toThrow(/cannot add parts to a work order that is invoiced/i);
+    ).rejects.toThrow(/cannot add parts to a work order that is completed/i);
   });
 });
 

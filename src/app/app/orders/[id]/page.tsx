@@ -7,7 +7,7 @@ import { getSettings, orderJobTime } from "@/lib/admin-queries";
 import { resolvePartSearch } from "@/lib/parts-queries";
 import {
   EXEMPT_REASON_LABELS, MODE_LABELS, bpsToPercent, dateTime, isDetailsEditable, isEditable,
-  isLabourEditable, money, STATUS_LABELS } from "@/lib/format";
+  isInvoiced, isLabourEditable, money, STATUS_LABELS } from "@/lib/format";
 import { QtyBox } from "@/components/QtyBox";
 import { ActionForm } from "@/components/ActionForm";
 import { formatDuration } from "@/lib/dates";
@@ -44,9 +44,10 @@ const actionBox = "h-10 w-44 !text-sm";
 const NEXT_STEP: Record<string, { to: WorkOrderStatus; label: string } | undefined> = {
   quote: { to: "approved", label: "Approve Quote" },
   approved: { to: "in_progress", label: "Start Work" },
+  scheduled: { to: "in_progress", label: "Start Work" },
   in_progress: { to: "completed", label: "Complete Job" },
-  completed: { to: "invoiced", label: "Create Invoice" },
-  invoiced: { to: "paid", label: "Mark Paid" },
+  completed: { to: "paid", label: "Mark Paid" },
+  paid: { to: "closed", label: "Close Order" },
 };
 
 export default async function WorkOrderPage({
@@ -68,8 +69,8 @@ export default async function WorkOrderPage({
   const { order, labour, parts, taxes, photos, audit } = data;
 
   const editable = isEditable(order.status);
-  // Parts stop being editable once the job is completed (completing uses them up);
-  // labour stays open until the order is invoiced, because hours get corrected then.
+  // Completing the job uses up the parts and issues the invoice, so lines stop being
+  // editable there. A completed order can be moved back to correct it.
   const mayLabour = isLabourEditable(order.status) && can(session.role, "workorders.addLabour", session.extraRoles);
   // Notes are text for the customer: always open to whoever may edit labour.
   const mayNotes = order.status !== "cancelled" && can(session.role, "workorders.addLabour", session.extraRoles);
@@ -77,7 +78,7 @@ export default async function WorkOrderPage({
   const mayChangeCustomer = isDetailsEditable(order.status) && can(session.role, "workorders.create", session.extraRoles);
   const mayPart = editable && can(session.role, "workorders.addPart", session.extraRoles);
   const mayOptions = can(session.role, "workorders.invoice", session.extraRoles) &&
-    !["invoiced", "paid", "cancelled"].includes(order.status);
+    isDetailsEditable(order.status);
   const mayCheckin = can(session.role, "workorders.checkin", session.extraRoles);
   const showCost = can(session.role, "parts.viewCost", session.extraRoles);
   const isTech = session.role === "technician";
@@ -125,15 +126,15 @@ export default async function WorkOrderPage({
   const choices = ready
     ? statusChoices(session.role, order.status as WorkOrderStatus, session.extraRoles)
     : [];
-  const mayCancel = !ready && ["quote", "approved", "in_progress"].includes(order.status) &&
+  const mayCancel = !ready && ["quote", "approved", "scheduled", "in_progress"].includes(order.status) &&
     canTransition(session.role, "cancelled", session.extraRoles);
   // The slot this job holds on the calendar, if any. A cancelled or missed
   // booking no longer counts.
   const booking = order.appointment_id ? (await getAppointment(session, order.appointment_id))?.appt : undefined;
   const slot = booking && !["cancelled", "no_show"].includes(booking.status) ? booking : null;
-  // A booking can be moved for as long as it hasn't started; a new one needs an approved quote.
+  // A booking can be moved for as long as it hasn't started; a new one needs an approved (or scheduled) order.
   const movable = !!slot && ["scheduled", "confirmed", "arrived"].includes(slot.status);
-  const maySchedule = (movable || (!slot && order.status === "approved")) &&
+  const maySchedule = (movable || (!slot && ["approved", "scheduled"].includes(order.status))) &&
     can(session.role, "appointments.edit", session.extraRoles);
   const hasBackorder = parts.some((p) => p.qty_backordered > 0);
 
@@ -181,7 +182,7 @@ export default async function WorkOrderPage({
 
         <div className="flex flex-wrap items-center gap-2">
           <Link href={`/app/orders/${order.id}/print`} className={`${btnGhost} ${actionBox} flex items-center justify-center`}>
-            {["invoiced", "paid"].includes(order.status) ? "View Invoice" : "View / Print Quote"}
+            {isInvoiced(order.status) ? "View Invoice" : "View / Print Quote"}
           </Link>
           {mayCancel && (
             <ActionForm action={transition}>
@@ -520,7 +521,7 @@ export default async function WorkOrderPage({
               </ActionForm>
               {!order.exempt_reason && (
                 <p className="mt-2 text-xs text-amber-900">
-                  This order can&apos;t be invoiced until a reason is recorded.
+                  This order can&apos;t be completed until a reason is recorded.
                 </p>
               )}
             </div>

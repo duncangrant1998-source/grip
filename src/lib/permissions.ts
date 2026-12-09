@@ -93,16 +93,18 @@ export function can(role: Role, action: Action, extraRoles: readonly Role[] = []
 }
 
 export type WorkOrderStatus =
-  | "quote" | "approved" | "in_progress" | "completed" | "invoiced" | "paid" | "cancelled";
+  | "quote" | "approved" | "scheduled" | "in_progress" | "completed" | "paid" | "closed" | "cancelled";
 
 /**
  * Who may move a work order into a given status. The database separately
- * decides which moves are *legal* (e.g. you cannot invoice a quote); this
- * decides who is allowed to press the button.
+ * decides which moves are *legal* (e.g. you cannot pay a quote); this decides
+ * who is allowed to press the button.
  *
- * Technicians run the job — start it, finish it — but approving, invoicing,
- * taking payment and cancelling stay at the service desk. The parts desk
- * contributes lines to the order but does not steer its lifecycle.
+ * Technicians run the job — start it, finish it — but approving, scheduling,
+ * taking payment, closing and cancelling stay at the service desk. Finishing a
+ * job issues its invoice, so the technician's "complete" is the one invoice
+ * step they hold. The parts desk contributes lines to the order but does not
+ * steer its lifecycle.
  */
 export function canTransition(
   role: Role,
@@ -117,18 +119,19 @@ export function canTransition(
   if (grantors.every((r) => r === "technician")) {
     return to === "in_progress" || to === "completed";
   }
-  if (to === "invoiced") return can(role, "workorders.invoice", extraRoles);
+  if (to === "paid" || to === "closed") return can(role, "workorders.invoice", extraRoles);
   return true;
 }
 
 const ALL_STATUSES: readonly WorkOrderStatus[] =
-  ["quote", "approved", "in_progress", "completed", "invoiced", "paid", "cancelled"];
+  ["quote", "approved", "scheduled", "in_progress", "completed", "paid", "closed", "cancelled"];
 
 /**
  * The statuses the dropdown offers for an order that is currently `from`,
  * forwards or back. A technician working alone may only move a job between
- * approved, in progress and completed. Pulling an order back out of invoiced
- * or paid needs the same permission as invoicing it.
+ * approved, scheduled, in progress and completed. Pulling an order back out of
+ * completed (which withdraws its invoice), paid or closed needs the invoicing
+ * permission.
  */
 export function statusChoices(
   role: Role,
@@ -139,8 +142,8 @@ export function statusChoices(
   const technicianOnly = [role, ...extraRoles]
     .filter((r) => MATRIX[r].has("workorders.changeStatus"))
     .every((r) => r === "technician");
-  if (technicianOnly && !["approved", "in_progress", "completed"].includes(from)) return [];
-  if (["invoiced", "paid"].includes(from) && !can(role, "workorders.invoice", extraRoles)) return [];
+  if (technicianOnly && !["approved", "scheduled", "in_progress"].includes(from)) return [];
+  if (["completed", "paid", "closed"].includes(from) && !can(role, "workorders.invoice", extraRoles)) return [];
   return ALL_STATUSES.filter((to) => to !== from && canTransition(role, to, extraRoles));
 }
 

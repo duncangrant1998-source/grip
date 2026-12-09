@@ -134,7 +134,7 @@ describe("setting the HST rate", () => {
   test("never restates an invoice already issued", async () => {
     const id = await withWork(await newOrder());
     await as("service_advisor", async (tx) => {
-      for (const to of ["approved", "in_progress", "completed", "invoiced"]) {
+      for (const to of ["approved", "in_progress", "completed"]) {
         await tx`SELECT grip.transition_work_order(${id}, ${to}::grip.work_order_status)`;
       }
     });

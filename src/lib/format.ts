@@ -41,27 +41,38 @@ export function bpsToPercent(bps: number): string {
 export const STATUS_LABELS: Record<string, string> = {
   quote: "Quote",
   approved: "Approved",
+  scheduled: "Scheduled",
   in_progress: "In Progress",
   completed: "Completed",
-  invoiced: "Invoiced",
   paid: "Paid",
+  closed: "Closed",
   cancelled: "Cancelled",
 };
 
-export const EDITABLE_STATUSES = ["quote", "approved", "in_progress"] as const;
+export const EDITABLE_STATUSES = ["quote", "approved", "scheduled", "in_progress"] as const;
 
 export function isEditable(status: string): boolean {
   return (EDITABLE_STATUSES as readonly string[]).includes(status);
 }
 
-/** Labour stays editable until the order is invoiced; parts stop at "completed". */
+/**
+ * Completing a job issues its invoice, so lines — labour and parts alike — are
+ * open only until then. A completed order can be moved back to correct it.
+ */
 export function isLabourEditable(status: string): boolean {
-  return ["quote", "approved", "in_progress", "completed"].includes(status);
+  return isEditable(status);
 }
 
 /** Customer, vehicle and concern can change until the order is issued. */
 export function isDetailsEditable(status: string): boolean {
-  return !["invoiced", "paid", "cancelled"].includes(status);
+  return !["completed", "paid", "closed", "cancelled"].includes(status);
+}
+
+/** Statuses at which the customer's document is an invoice rather than a quote. */
+export const INVOICED_STATUSES = ["completed", "paid", "closed"] as const;
+
+export function isInvoiced(status: string): boolean {
+  return (INVOICED_STATUSES as readonly string[]).includes(status);
 }
 
 export const MODE_LABELS: Record<string, string> = {

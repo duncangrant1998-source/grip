@@ -396,7 +396,7 @@ async function seedShop(sql: Sql, passwordHash: string, spec: ShopSpec) {
     await tx`SELECT grip.recalculate_work_order(${wo.id})`;
   });
 
-  // --- a completed, invoiced job so reports have something to chew on ------
+  // --- a completed (so invoiced) job so reports have something to chew on ------
   await sql.begin(async (tx) => {
     await tx`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
     await tx`SELECT set_config('app.user_id', ${userIds.service_advisor}, true)`;
@@ -426,8 +426,8 @@ async function seedShop(sql: Sql, passwordHash: string, spec: ShopSpec) {
 
     await tx`SELECT grip.add_part_to_work_order(${wo.id}, ${partIds["OF-0090"]}, 1, ${userIds.parts_advisor})`;
     await tx`SELECT grip.add_part_to_work_order(${wo.id}, ${partIds["OIL-5W30"]}, 6, ${userIds.parts_advisor})`;
+    // Completing the job issues its invoice.
     await tx`SELECT grip.complete_work_order(${wo.id}, ${userIds.technician})`;
-    await tx`SELECT grip.invoice_work_order(${wo.id})`;
   });
 
   // --- a counter sale ------------------------------------------------------
@@ -520,13 +520,14 @@ async function seedShop(sql: Sql, passwordHash: string, spec: ShopSpec) {
       for (const [sku, qty] of j.parts) {
         await tx`SELECT grip.add_part_to_work_order(${id}, ${partIds[sku]}, ${qty}, ${userIds.parts_advisor})`;
       }
-      for (const to of ["approved", "in_progress", "completed", "invoiced", ...(j.paid ? ["paid"] : [])]) {
+      for (const to of ["approved", "in_progress", "completed", ...(j.paid ? ["paid", "closed"] : [])]) {
         await tx`SELECT grip.transition_work_order(${id}, ${to}::grip.work_order_status)`;
       }
       await tx`
         UPDATE grip.work_orders
         SET created_at = ${noon(j.ago)}, approved_at = ${noon(j.ago)}, completed_at = ${noon(j.ago)},
-            invoiced_at = ${noon(j.ago)}, paid_at = ${j.paid ? noon(j.ago) : null}
+            invoiced_at = ${noon(j.ago)}, paid_at = ${j.paid ? noon(j.ago) : null},
+            closed_at = ${j.paid ? noon(j.ago) : null}
         WHERE id = ${id}`;
     });
   }

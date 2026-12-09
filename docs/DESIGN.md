@@ -120,8 +120,8 @@ Abbreviated; every tenant table also has `tenant_id uuid not null`,
   after that it is retired instead, because `appointments.bay_id` is
   ON DELETE SET NULL and a plain delete would strip the bay off historic work
 - **work_orders** — `number`, `customer_id`, `vehicle_id`, `status`
-  (`quote → approved → in_progress → completed → invoiced → paid`, plus
-  `cancelled`), `mileage_in`, `opened_by`, `service_advisor_id`,
+  (`quote → approved → scheduled → in_progress → completed → paid → closed`,
+  plus `cancelled`), `mileage_in`, `opened_by`, `service_advisor_id`,
   `appointment_id`, totals (denormalised, recomputed on change)
 - **work_order_labour_lines** — `description`, `billed_hours`, `actual_hours`,
   `rate`, `billing_mode`, `tech_id`, `added_by_user_id`, `is_taxable`
@@ -129,14 +129,35 @@ Abbreviated; every tenant table also has `tenant_id uuid not null`,
   `added_by_user_id`, `reservation_id`, `is_taxable`
 - **vehicle_service_history** — derived view over completed work orders
 
+### Work order stages
+
+`quote → approved → scheduled → in_progress → completed → paid → closed`, with
+`cancelled` reachable from anywhere. The rules live in the database
+(`grip.transition_work_order` for forward steps, `grip.set_work_order_status` for
+the dropdown, which can also move back).
+
+- **Scheduled** is set by itself when an approved order holds a live booking (a
+  trigger watches `appointment_id`), and falls back to **approved** if the
+  booking is cancelled. It can also be chosen by hand, and a job with no booking
+  can skip it and go straight from approved to in progress.
+- **Completed** is the invoice moment: the exempt-reason rule is enforced, parts
+  leave the shelf, the order locks, `invoiced_at` is stamped, and revenue is
+  counted in reports.
+- **Paid** records payment; **Closed** files the order away. Neither touches stock.
+- The old *invoiced* stage no longer exists. The value remains in the Postgres
+  enum (values cannot be dropped) but nothing writes it; migration 0034 moved
+  existing invoiced orders to completed.
+
 ### The work order is edited in place
 
 Every field on a labour line is a live text box that saves when you click away —
 description, billed and actual hours, rate, amount, billing mode, tax and
 technician — and each line remembers who last changed it (`edited_by_user_id`),
 so the page reads "Added by" until someone else edits it, then "Edited by".
-Labour stays editable until the order is **invoiced** (hours are corrected when a
-job is closed out); parts lock at **completed**, because completing uses them up.
+Lines — labour and parts alike — stay editable until the order is **completed**,
+because completing the job issues the invoice and uses the parts up. A completed
+order can still be moved back a stage to correct it, which withdraws its invoice;
+it is re-issued when the job is completed again.
 Notes for the customer, the concern and the mileage are plain text and stay
 editable; the customer and vehicle can be changed until the order is issued, and
 a different customer brings their own tax arrangement with them.
@@ -215,7 +236,8 @@ customer where it is a standing arrangement, with an optional expiry, and is
 copied onto each document, so the invoice prints what was true when it was
 issued exactly as the tax amounts do.
 
-One rule enforces it: **an exempt work order cannot be invoiced, and an exempt
+One rule enforces it: **an exempt work order cannot be completed (completing issues
+its invoice), and an exempt
 counter sale cannot be completed, until a reason is recorded.** The gate is at
 the moment the document is issued, not when the rate is chosen, so a quote can
 be drafted first. A customer's chosen rate always carries over — if the shop

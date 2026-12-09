@@ -232,7 +232,6 @@ describe("tax is selectable per document and calculated automatically", () => {
       await tx`SELECT grip.transition_work_order(${id}, 'approved')`;
       await tx`SELECT grip.transition_work_order(${id}, 'in_progress')`;
       await tx`SELECT grip.transition_work_order(${id}, 'completed')`;
-      await tx`SELECT grip.transition_work_order(${id}, 'invoiced')`;
     });
 
     // Ontario later raises HST to 14%.
@@ -250,10 +249,10 @@ describe("tax is selectable per document and calculated automatically", () => {
                   WHERE tax_rate_id = ${shop.taxRateId} AND name = 'HST'`;
   });
 
-  test("tax cannot be changed once invoiced", async () => {
+  test("tax cannot be changed once completed", async () => {
     const id = await withLabourAndPart();
     await as("service_advisor", async (tx) => {
-      for (const to of ["approved", "in_progress", "completed", "invoiced"]) {
+      for (const to of ["approved", "in_progress", "completed"]) {
         await tx`SELECT grip.transition_work_order(${id}, ${to}::grip.work_order_status)`;
       }
     });
@@ -267,38 +266,48 @@ describe("the state machine", () => {
   const go = (id: string, to: string, role = "service_advisor") =>
     as(role, (tx) => tx`SELECT grip.transition_work_order(${id}, ${to}::grip.work_order_status)`);
 
-  test("quote to paid, step by step, stamping each timestamp", async () => {
+  test("quote to closed, step by step, stamping each timestamp", async () => {
     const id = await newOrder();
-    for (const to of ["approved", "in_progress", "completed", "invoiced", "paid"]) {
+    for (const to of ["approved", "scheduled", "in_progress", "completed", "paid", "closed"]) {
       await go(id, to);
       expect((await get(id)).status).toBe(to);
     }
     const wo = await get(id);
     expect(wo.approved_at).not.toBeNull();
     expect(wo.completed_at).not.toBeNull();
+    // Completing the job issues the invoice, so it is stamped with the same moment.
     expect(wo.invoiced_at).not.toBeNull();
     expect(wo.paid_at).not.toBeNull();
+    expect(wo.closed_at).not.toBeNull();
+  });
+
+  test("a job with no booking can skip straight from approved to in progress", async () => {
+    const id = await newOrder();
+    await go(id, "approved");
+    await go(id, "in_progress");
+    expect((await get(id)).status).toBe("in_progress");
   });
 
   test.each([
     ["quote", "completed"],
-    ["quote", "invoiced"],
+    ["quote", "scheduled"],
     ["quote", "paid"],
-    ["approved", "invoiced"],
+    ["approved", "completed"],
+    ["approved", "closed"],
   ])("cannot jump from %s to %s", async (from, to) => {
     const id = await newOrder();
     if (from === "approved") await go(id, "approved");
     await expect(go(id, to)).rejects.toThrow(/cannot move to/i);
   });
 
-  test("an invoiced order cannot be cancelled or reopened", async () => {
+  test("a completed order cannot be cancelled or reopened step by step", async () => {
     const id = await newOrder();
-    for (const to of ["approved", "in_progress", "completed", "invoiced"]) await go(id, to);
+    for (const to of ["approved", "in_progress", "completed"]) await go(id, to);
     await expect(go(id, "cancelled")).rejects.toThrow(/cannot move to/i);
     await expect(go(id, "in_progress")).rejects.toThrow(/cannot move to/i);
   });
 
-  test("completing consumes reserved stock; the invoice step does not touch it again", async () => {
+  test("completing consumes reserved stock; paying and closing do not touch it again", async () => {
     const id = await newOrder();
     const before = await stockOf(shop.parts["BP-1234"]);
     await as("parts_advisor", (tx) => tx`
@@ -311,7 +320,8 @@ describe("the state machine", () => {
     expect(done.onHand).toBe(before.onHand - 2);
     expect(done.reserved).toBe(before.reserved);
 
-    await go(id, "invoiced");
+    await go(id, "paid");
+    await go(id, "closed");
     expect(await stockOf(shop.parts["BP-1234"])).toEqual(done);
   });
 
@@ -324,21 +334,25 @@ describe("the state machine", () => {
     expect(await stockOf(shop.parts["BP-1234"])).toEqual(before);
   });
 
-  test("parts lock once the job is completed, labour stays open until it is invoiced", async () => {
+  test("labour and parts both lock once the job is completed, because completing issues the invoice", async () => {
     const id = await newOrder();
     for (const to of ["approved", "in_progress", "completed"]) await go(id, to);
 
-    // Hours get corrected when the job is closed out, so labour is still editable.
     await expect(as("service_advisor", (tx) => tx`SELECT grip.add_labour_line(${id}, 'Late', 1)`))
-      .resolves.toBeDefined();
-    // Parts have been used up by completing, so they are not.
+      .rejects.toThrow(/cannot change labour/i);
     await expect(as("parts_advisor", (tx) => tx`
       SELECT grip.add_part_to_work_order(${id}, ${shop.parts["BP-1234"]}, 1, ${shop.users.parts_advisor})`))
       .rejects.toThrow(/cannot add parts/i);
+  });
 
-    await go(id, "invoiced");
-    await expect(as("service_advisor", (tx) => tx`SELECT grip.add_labour_line(${id}, 'Too late', 1)`))
-      .rejects.toThrow(/cannot change labour/i);
+  test("lines stay editable on a scheduled order", async () => {
+    const id = await newOrder();
+    for (const to of ["approved", "scheduled"]) await go(id, to);
+    await expect(as("service_advisor", (tx) => tx`SELECT grip.add_labour_line(${id}, 'Extra', 1)`))
+      .resolves.toBeDefined();
+    await expect(as("parts_advisor", (tx) => tx`
+      SELECT grip.add_part_to_work_order(${id}, ${shop.parts["BP-1234"]}, 1, ${shop.users.parts_advisor})`))
+      .resolves.toBeDefined();
   });
 });
 
