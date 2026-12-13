@@ -1,10 +1,8 @@
 import { requireSession } from "@/lib/auth";
 import { getSettings } from "@/lib/admin-queries";
 import { ActionForm } from "@/components/ActionForm";
-import { TemplatePicker } from "./TemplatePicker";
-import { LogoUpload } from "./LogoUpload";
 import { btn, card, input, label } from "@/components/ui";
-import { saveDocuments, saveShopDetails } from "./actions";
+import { saveShopDetails } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -67,29 +65,6 @@ export default async function ShopDetailsPage() {
             </p>
           </div>
           <div className="sm:col-span-6"><button className={btn}>Save shop details</button></div>
-        </ActionForm>
-      </section>
-
-      {/* Documents ------------------------------------------------------------------- */}
-      <section className={`${card} p-5`}>
-        <h2 className="mb-1 font-semibold">Quotes and invoices</h2>
-        <p className="mb-4 text-xs text-steel">How your documents look to customers.</p>
-        <div className="mb-3">
-          <label className={label}>Logo</label>
-          <LogoUpload logoUrl={s.logo_url} />
-        </div>
-        <ActionForm action={saveDocuments} className="space-y-3" keepAfterSuccess>
-          <div>
-            <label className={label} htmlFor="footer">Footer</label>
-            <textarea id="footer" name="invoice_footer" rows={3} defaultValue={s.invoice_footer ?? ""}
-              placeholder="Warranty terms, payment details, thank-you note…" className={`${input} w-full`} />
-          </div>
-          <div>
-            <label className={label}>Layout</label>
-            <p className="mb-2 text-xs text-steel">Which style quotes and invoices print in — pick a layout, then nudge the logo within it.</p>
-            <TemplatePicker defaultTemplate={s.invoice_template} defaultLogoPosition={s.invoice_logo_position} />
-          </div>
-          <button className={btn}>Save</button>
         </ActionForm>
       </section>
     </div>

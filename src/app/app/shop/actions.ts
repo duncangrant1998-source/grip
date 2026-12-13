@@ -16,7 +16,7 @@ function bad(p: { success: false; error: z.ZodError }): ActionState {
 
 /** Shop settings reach the schedule, the dashboard and every open document. */
 function refresh() {
-  revalidatePath("/app/shop");
+  revalidatePath("/app/shop", "layout"); // the details page and the documents page
   revalidatePath("/app/schedule");
   revalidatePath("/app");
 }
