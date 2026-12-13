@@ -1,10 +1,9 @@
-import Link from "next/link";
 import { requireSession } from "@/lib/auth";
 import { listCoworkers, listThreads } from "@/lib/messaging-queries";
 import { ROLE_LABELS } from "@/lib/permissions";
-import { dateTime } from "@/lib/format";
 import { ActionForm } from "@/components/ActionForm";
 import { LiveRefresh } from "@/components/LiveRefresh";
+import { ThreadList } from "@/components/ThreadList";
 import { card, btn, input, label } from "@/components/ui";
 import { sendNewMessage } from "./actions";
 
@@ -25,36 +24,7 @@ export default async function MessagesPage() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
-        <div className={`${card} overflow-hidden`}>
-          {threads.length === 0 ? (
-            <p className="px-5 py-10 text-center text-sm text-steel">
-              No conversations yet — start one with the form on the right.
-            </p>
-          ) : (
-            <div className="divide-y divide-slate-100">
-              {threads.map((t) => (
-                <Link key={t.id} href={`/app/messages/${t.id}`} className="block px-4 py-3 hover:bg-slate-50">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className={`font-medium ${t.unread ? "" : "text-steel"}`}>{t.other_name}</span>
-                        <span className="text-xs text-steel">{ROLE_LABELS[t.other_role]}</span>
-                        {t.unread && <span className="h-2 w-2 shrink-0 rounded-full bg-red-600" aria-label="Unread" />}
-                      </div>
-                      {t.last_message_body && (
-                        <p className={`truncate text-sm ${t.unread ? "font-medium" : "text-steel"}`}>
-                          {t.last_message_sender_id === session.userId ? "You: " : ""}
-                          {t.last_message_body}
-                        </p>
-                      )}
-                    </div>
-                    <span className="shrink-0 text-xs text-steel">{dateTime(t.last_message_at)}</span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
-        </div>
+        <ThreadList threads={threads} currentUserId={session.userId} />
 
         <section className={`${card} h-fit p-5`}>
           <h2 className="mb-3 font-semibold">New message</h2>
