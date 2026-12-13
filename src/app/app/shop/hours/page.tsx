@@ -27,7 +27,7 @@ export default async function HoursPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Hours</h1>
+        <h1 className="text-2xl font-bold">Time Zone / Hours</h1>
         <p className="max-w-3xl text-sm text-steel">
           Every time in Grip — appointments, shifts, the time clock and reports — is your
           shop&apos;s own clock, not the clock of whoever happens to be looking.

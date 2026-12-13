@@ -15,7 +15,7 @@ export default async function PricingPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-8">
       <div>
-        <h1 className="text-2xl font-bold">Labour and tax</h1>
+        <h1 className="text-2xl font-bold">Rates</h1>
         <p className="text-sm text-steel">What a new job is priced and taxed at before anyone edits it.</p>
       </div>
 
