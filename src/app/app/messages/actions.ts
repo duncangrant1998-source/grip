@@ -42,9 +42,15 @@ export async function sendReply(_prev: ActionState, form: FormData): Promise<Act
   });
 }
 
-/** Fire-and-forget: called once when a thread's page loads (see [id]/page.tsx). */
+/**
+ * Fire-and-forget: called directly during [id]/page.tsx's render, not from a
+ * form submission. `revalidatePath` can't run during render (Next.js throws
+ * "used revalidatePath during render which is unsupported"), so this doesn't
+ * call it — unnecessary anyway, since the whole /app/messages route tree is
+ * force-dynamic and the unread badge in the layout is recomputed fresh on
+ * every navigation regardless.
+ */
 export async function markThreadRead(threadId: string): Promise<void> {
   const session = await requireSession();
   await inShop(session, (tx) => tx`SELECT grip.mark_thread_read(${threadId})`);
-  revalidatePath("/app/messages");
 }
