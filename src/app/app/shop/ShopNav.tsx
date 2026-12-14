@@ -5,9 +5,9 @@ import { SideNavList } from "@/components/SideNavList";
 
 const TABS = [
   { href: "/app/shop", label: "Details", exact: true },
-  { href: "/app/shop/documents", label: "Quotes and invoices" },
   { href: "/app/shop/bays", label: "Bays" },
   { href: "/app/shop/hours", label: "Time Zone / Hours" },
+  { href: "/app/shop/documents", label: "Quotes and invoices" },
   { href: "/app/shop/pricing", label: "Rates" },
   { href: "/app/shop/addons", label: "Add-ons" },
 ];
