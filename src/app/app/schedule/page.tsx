@@ -13,6 +13,8 @@ import { ServiceNav } from "@/components/ServiceNav";
 import { btn, btnGhost } from "@/components/ui";
 import { BayFilter } from "./BayFilter";
 import { CalendarBoard, calendarHours, calendarRange, calendarViewName } from "./CalendarBoard";
+import { RememberView } from "./RememberView";
+import { restoreCalendarView } from "./restore-view";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +27,7 @@ export default async function SchedulePage({
   if (!can(session.role, "appointments.view", session.extraRoles)) redirect("/app?denied=the schedule");
 
   const sp = await searchParams;
+  await restoreCalendarView(session.userId, "/app/schedule", sp);
   const ctx = await getScheduleContext(session);
   const view = calendarViewName(sp.view);
   const date = isDateString(sp.date) ? sp.date : ctx.today;
@@ -56,6 +59,7 @@ export default async function SchedulePage({
     <SectionShell nav={<ServiceNav role={session.role} extraRoles={session.extraRoles} active="schedule" />}>
     <div className="space-y-5">
       <LiveRefresh everyMs={20000} />
+      <RememberView userId={session.userId} view={view} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>

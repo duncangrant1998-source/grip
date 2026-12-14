@@ -7,6 +7,8 @@ import { isDateString, toTimeInput } from "@/lib/dates";
 import { bookingLength } from "@/lib/booking";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { calendarRange, calendarViewName } from "../../../schedule/CalendarBoard";
+import { RememberView } from "../../../schedule/RememberView";
+import { restoreCalendarView } from "../../../schedule/restore-view";
 import { ScheduleBoard } from "./ScheduleBoard";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +35,7 @@ export default async function ScheduleWorkOrderPage({
   const { order, labour } = data;
 
   const sp = await searchParams;
+  await restoreCalendarView(session.userId, `/app/orders/${id}/schedule`, sp);
   const [ctx, bays, techs, existing] = await Promise.all([
     getScheduleContext(session),
     listBays(session),
@@ -59,6 +62,7 @@ export default async function ScheduleWorkOrderPage({
   return (
     <>
       <LiveRefresh everyMs={20000} />
+      <RememberView userId={session.userId} view={view} />
       <ScheduleBoard
         order={{ id: order.id, number: order.number, customer: order.customer_name, vehicle: order.vehicle }}
         ctx={ctx} bays={bays} techs={techs} items={items} view={view} date={date}
