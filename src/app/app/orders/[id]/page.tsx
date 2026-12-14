@@ -510,20 +510,6 @@ export default async function WorkOrderPage({
         </div>
       </section>
 
-      {(mayCheckin || photos.length > 0) && (
-        <CheckinPhotos orderId={order.id} photos={photos} editable={mayCheckin} />
-      )}
-
-      <ClientMessagingPanel
-        session={session} workOrderId={order.id} orderStatus={order.status}
-        customerEmail={order.customer_email} customerPhone={order.customer_phone}
-      />
-
-      {maySetRate && (
-        <TaxRateOverride action={setTaxRate} idName="work_order_id" id={order.id}
-          overrideBps={order.tax_override_bps} shopBps={shopTaxBps} />
-      )}
-
       {/* Options: tax and labour mode ---------------------------------------- */}
       {mayOptions && (
         <div className={`${card} space-y-4 p-4`}>
@@ -574,6 +560,20 @@ export default async function WorkOrderPage({
             </ActionForm>
           )}
         </div>
+      )}
+
+      {(mayCheckin || photos.length > 0) && (
+        <CheckinPhotos orderId={order.id} photos={photos} editable={mayCheckin} />
+      )}
+
+      <ClientMessagingPanel
+        session={session} workOrderId={order.id} orderStatus={order.status}
+        customerEmail={order.customer_email} customerPhone={order.customer_phone}
+      />
+
+      {maySetRate && (
+        <TaxRateOverride action={setTaxRate} idName="work_order_id" id={order.id}
+          overrideBps={order.tax_override_bps} shopBps={shopTaxBps} />
       )}
 
       {/* Time logged on this job ------------------------------------------------ */}
