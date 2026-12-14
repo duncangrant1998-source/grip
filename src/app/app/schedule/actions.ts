@@ -30,12 +30,14 @@ const slot = {
   unit: z.enum(["hours", "days"]),
   bay_id: optUuid,
   tech_id: optUuid,
+  due_on: z.preprocess((v) => (v === "" || v == null ? undefined : v),
+    z.string().refine(isDateString, "Choose a valid due date.").optional()),
   concern: z.string().trim().max(2000).optional(),
 };
 
 type Slot = {
   date: string; time: string; length: number; unit: "hours" | "days";
-  bay_id?: string; tech_id?: string;
+  bay_id?: string; tech_id?: string; due_on?: string;
 };
 
 /** The booking's start and its length in real minutes, from what the form says. */
@@ -53,7 +55,12 @@ async function measure(tx: TransactionSql, a: Slot, hours: ShopHours) {
     SELECT round(extract(epoch FROM
              (${until}::text::timestamp AT TIME ZONE grip.shop_timezone())
            - (${start}::text::timestamp AT TIME ZONE grip.shop_timezone())) / 60)::int AS minutes`;
-  return { start, minutes };
+  // A job can't be due before the booking is over. Left blank, it is due then.
+  const lastDay = end.date;
+  if (a.due_on && a.due_on < lastDay) {
+    throw Object.assign(new Error("The due date is before the booking ends."), { code: "P0001" });
+  }
+  return { start, minutes, dueOn: a.due_on ?? lastDay };
 }
 
 /**
@@ -87,7 +94,7 @@ export async function createAppointment(_prev: ActionState, form: FormData): Pro
   return runAction("appointments.edit", async (session) => {
     const hours = await getScheduleContext(session);
     const row = await inShop(session, async (tx) => {
-      const { start, minutes } = await measure(tx, a, hours);
+      const { start, minutes, dueOn } = await measure(tx, a, hours);
       const [made] = await tx<{ id: string }[]>`
         SELECT grip.create_appointment_with_order(
           ${a.customer_id}, ${a.vehicle_id}, ${start}::text::timestamp,
@@ -95,6 +102,7 @@ export async function createAppointment(_prev: ActionState, form: FormData): Pro
       const [{ appointment_id }] = await tx<{ appointment_id: string }[]>`
         SELECT appointment_id FROM grip.work_orders WHERE id = ${made.id}`;
       await stretch(tx, appointment_id, a, minutes);
+      await tx`UPDATE grip.work_orders SET due_on = ${dueOn}::text::date WHERE id = ${made.id}`;
       return made;
     });
     refresh();
@@ -128,7 +136,7 @@ export async function scheduleWorkOrder(_prev: ActionState, form: FormData): Pro
         throw Object.assign(new Error("Only an approved quote can be scheduled."), { code: "P0001" });
       }
 
-      const { start, minutes } = await measure(tx, a, hours);
+      const { start, minutes, dueOn } = await measure(tx, a, hours);
       if (live && wo.appointment_id) {
         await tx`
           SELECT grip.update_appointment(
@@ -143,9 +151,10 @@ export async function scheduleWorkOrder(_prev: ActionState, form: FormData): Pro
         await tx`UPDATE grip.work_orders SET appointment_id = ${made.id} WHERE id = ${a.work_order_id}`;
         await stretch(tx, made.id, a, minutes);
       }
+      await tx`UPDATE grip.work_orders SET due_on = ${dueOn}::text::date WHERE id = ${a.work_order_id}`;
       await tx`
         SELECT grip.log_audit('work_order.scheduled', 'work_order', ${a.work_order_id},
-          jsonb_build_object('starts_local', ${start}::text))`;
+          jsonb_build_object('starts_local', ${start}::text, 'due_on', ${dueOn}::text))`;
     });
     refresh();
     revalidatePath(`/app/orders/${a.work_order_id}`);

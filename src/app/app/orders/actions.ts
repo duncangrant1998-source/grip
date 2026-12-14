@@ -8,6 +8,7 @@ import { runAction, redirect, type ActionState } from "@/lib/action";
 import { can, canTransition, statusChoices, type WorkOrderStatus } from "@/lib/permissions";
 import { canSeeOrder, ownEmployeeId } from "@/lib/queries";
 import { sendClientMessage as sendViaProvider } from "@/lib/client-notify";
+import { isDateString } from "@/lib/dates";
 
 /** "13" or "12.5" as basis points; empty means "use the shop's rate". */
 const percent = z.preprocess((v) => (v === "" || v == null ? null : Math.round(Number(v) * 100)),
@@ -486,6 +487,42 @@ export async function setLabourMode(_prev: ActionState, form: FormData): Promise
     await inShop(session, (tx) => tx`
       SELECT grip.set_work_order_labour_mode(${o.work_order_id}, ${o.mode})`);
     refresh(o.work_order_id);
+  });
+}
+
+/** The date the job has to be done by, changed on the order itself. */
+export async function setDueDate(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({
+    work_order_id: uuid,
+    due_on: z.string().refine(isDateString, "Choose a valid due date."),
+  }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const d = parsed.data;
+
+  return runAction("workorders.changeStatus", async (session) => {
+    if (!(await canSeeOrder(session, d.work_order_id))) {
+      throw Object.assign(new Error("Work order not found."), { code: "P0001" });
+    }
+    await inShop(session, async (tx) => {
+      const [wo] = await tx<{ due_on: string | null; booked_until: string | null }[]>`
+        SELECT to_char(w.due_on, 'YYYY-MM-DD') AS due_on,
+               (SELECT to_char((a.ends_at - interval '1 second') AT TIME ZONE grip.shop_timezone(), 'YYYY-MM-DD')
+                FROM grip.appointments a
+                WHERE a.id = w.appointment_id AND a.status NOT IN ('cancelled', 'no_show')) AS booked_until
+        FROM grip.work_orders w
+        WHERE w.id = ${d.work_order_id} AND w.status IN ('quote', 'approved', 'scheduled', 'in_progress')
+        FOR UPDATE OF w`;
+      if (!wo) throw Object.assign(new Error("This job is finished, so its due date is fixed."), { code: "P0001" });
+      if (wo.booked_until && d.due_on < wo.booked_until) {
+        throw Object.assign(new Error("The due date is before the booking ends."), { code: "P0001" });
+      }
+      if (wo.due_on === d.due_on) return;
+      await tx`UPDATE grip.work_orders SET due_on = ${d.due_on}::text::date WHERE id = ${d.work_order_id}`;
+      await tx`SELECT grip.log_audit('work_order.due_date_set', 'work_order', ${d.work_order_id},
+        jsonb_build_object('from', ${wo.due_on}::text, 'to', ${d.due_on}::text))`;
+    });
+    refresh(d.work_order_id);
+    revalidatePath("/app");
   });
 }
 

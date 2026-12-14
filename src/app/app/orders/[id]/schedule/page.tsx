@@ -79,6 +79,7 @@ export default async function ScheduleWorkOrderPage({
         }}
         techId={booked ? booked.tech_id : labour.find((l) => techs.some((t) => t.id === l.tech_id))?.tech_id}
         concern={booked ? booked.concern : order.concern}
+        dueOn={order.due_on !== booked?.end_date ? order.due_on : null}
       />
     </>
   );

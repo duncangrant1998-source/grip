@@ -118,6 +118,7 @@ export default async function NewAppointmentPage({
               }}
               bays={bays}
               techs={techs}
+              due={{ hours: ctx }}
             />
             <div className="flex items-center gap-3">
               <button className={btn}>Book appointment</button>

@@ -5,6 +5,9 @@ import { visibleOrders } from "@/lib/queries";
 import { countToday } from "@/lib/schedule-queries";
 import { pendingTimeOffCount } from "@/lib/admin-queries";
 import { listCounterSales } from "@/lib/parts-queries";
+import { deadlineRows, dueState } from "@/lib/deadlines";
+import { LiveRefresh } from "@/components/LiveRefresh";
+import { DeadlineList } from "./DeadlineList";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +57,19 @@ export default async function Dashboard({
     };
   });
 
+  const deadlines = can(session.role, "workorders.view", session.extraRoles)
+    ? await inShop(session, (tx) => deadlineRows(tx, session))
+    : [];
+  const count = (state: "overdue" | "soon") =>
+    deadlines.filter((r) => dueState(r.due_on, r.today) === state).length;
+
   const tiles = [
+    can(session.role, "workorders.view", session.extraRoles) && {
+      label: "Overdue jobs", value: count("overdue"), href: "#deadlines",
+    },
+    can(session.role, "workorders.view", session.extraRoles) && {
+      label: "Jobs due soon", value: count("soon"), href: "#deadlines",
+    },
     can(session.role, "workorders.view", session.extraRoles) && {
       label: "Open work orders", value: stats.openOrders, href: "/app/orders",
     },
@@ -105,6 +120,13 @@ export default async function Dashboard({
           </Link>
         ))}
       </div>
+
+      {can(session.role, "workorders.view", session.extraRoles) && (
+        <>
+          <LiveRefresh everyMs={30000} />
+          <DeadlineList rows={deadlines} />
+        </>
+      )}
     </div>
   );
 }

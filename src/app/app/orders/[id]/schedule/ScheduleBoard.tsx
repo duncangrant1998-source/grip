@@ -22,7 +22,7 @@ const PREVIEW = "this-job";
  * moves this job on screen only; nothing is written until Save Appointment.
  */
 export function ScheduleBoard({
-  order, ctx, bays, techs, items, view, date, booked, initial, techId, concern,
+  order, ctx, bays, techs, items, view, date, booked, initial, techId, concern, dueOn,
 }: {
   order: { id: string; number: number; customer: string; vehicle: string };
   ctx: ScheduleContext;
@@ -36,6 +36,8 @@ export function ScheduleBoard({
   initial: SlotValue;
   techId?: string | null;
   concern?: string | null;
+  /** A due date already promised that is later than the booking. */
+  dueOn?: string | null;
 }) {
   const router = useRouter();
   const path = usePathname();
@@ -113,6 +115,7 @@ export function ScheduleBoard({
           <AppointmentFields
             value={slot} onChange={change} defaults={{ tech_id: techId, concern }}
             bays={bays} techs={techs} stacked
+            due={{ hours: ctx, current: dueOn }}
           />
           <input type="hidden" name="work_order_id" value={order.id} />
         </ActionForm>

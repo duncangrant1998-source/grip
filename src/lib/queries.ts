@@ -93,6 +93,7 @@ export type OrderDetail = {
   vehicle_id: string; vehicle: string; vin: string | null; plate: string | null;
   opened_by_name: string | null;
   notes: string | null; customer_email: string | null; appointment_id: string | null;
+  due_on: string | null;
 };
 
 export type LabourLine = {
@@ -142,7 +143,7 @@ export async function getOrder(session: Session, id: string) {
              w.exempt_reason, w.exempt_reference,
              grip.rate_is_exempt(w.tax_rate_id) AS is_exempt,
              w.labour_subtotal, w.parts_subtotal, w.subtotal, w.tax_total, w.total,
-             w.notes, w.appointment_id,
+             w.notes, w.appointment_id, to_char(w.due_on, 'YYYY-MM-DD') AS due_on,
              c.id AS customer_id, c.display_name AS customer_name, c.phone AS customer_phone,
              c.email AS customer_email, c.pricing_tier_id AS customer_pricing_tier_id,
              v.id AS vehicle_id,

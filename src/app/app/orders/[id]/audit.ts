@@ -8,6 +8,8 @@ const str = (v: unknown) => (v == null ? "" : String(v));
 export function describeAudit(action: string, diff: Diff): string {
   const d = diff ?? {};
   switch (action) {
+    case "work_order.due_date_set":
+      return d.from ? `moved the due date from ${str(d.from)} to ${str(d.to)}` : `set the due date to ${str(d.to)}`;
     case "work_order.created":
       return "opened this work order";
     case "labour.added":

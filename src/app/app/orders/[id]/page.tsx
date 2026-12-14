@@ -10,9 +10,10 @@ import {
   isInvoiced, isLabourEditable, money, STATUS_LABELS } from "@/lib/format";
 import { QtyBox } from "@/components/QtyBox";
 import { ActionForm } from "@/components/ActionForm";
-import { formatDuration } from "@/lib/dates";
+import { formatDuration, formatLong } from "@/lib/dates";
 import { bookingWhen } from "@/lib/booking";
-import { getAppointment } from "@/lib/schedule-queries";
+import { getAppointment, getScheduleContext } from "@/lib/schedule-queries";
+import { DueBadge } from "../../DeadlineList";
 import { TaxRateOverride } from "@/components/TaxRateOverride";
 import { TaxToggle } from "@/components/TaxToggle";
 import { LineToggle } from "@/components/LineToggle";
@@ -24,7 +25,7 @@ import { btn, btnDanger, btnGhost, card, input, label } from "@/components/ui";
 import {
   addPart, removePart, setExemption, setLabourMode, setPartLineManufacturerWarranty,
   setPartLinePricingTier, setPartLineQty, setPartLineTaxable, setPartLineWarranty, setTax, setTaxRate, transition, changeStatus,
-  setPartLineJob,
+  setPartLineJob, setDueDate,
 } from "../actions";
 import { describeAudit } from "./audit";
 import { DetailsEditor, NotesBox } from "./AutoSave";
@@ -147,6 +148,10 @@ export default async function WorkOrderPage({
   const maySchedule = (movable || (!slot && ["approved", "scheduled"].includes(order.status))) &&
     can(session.role, "appointments.edit", session.extraRoles);
   const hasBackorder = parts.some((p) => p.qty_backordered > 0);
+  // Finished jobs have no countdown; their due date is left as it was.
+  const open = ["quote", "approved", "scheduled", "in_progress"].includes(order.status);
+  const maySetDue = open && can(session.role, "workorders.changeStatus", session.extraRoles);
+  const { today } = await getScheduleContext(session);
 
   // --- jobs: each labour line is one, with the parts used on it ---------------
   const jobIds = new Set(labour.map((l) => l.id));
@@ -496,6 +501,23 @@ export default async function WorkOrderPage({
             {slot.bay_name && ` · ${slot.bay_name}`}{slot.tech_name && ` · ${slot.tech_name}`}
           </span>
         </p>
+      )}
+
+      {(maySetDue || order.due_on) && (
+        <div className={`${card} flex flex-wrap items-center gap-3 px-5 py-3 text-sm`}>
+          <span className="text-steel">Due Date:</span>
+          {maySetDue ? (
+            <ActionForm key={order.due_on ?? "none"} action={setDueDate} className="flex flex-wrap items-center gap-2" keepAfterSuccess>
+              <input type="hidden" name="work_order_id" value={order.id} />
+              <input type="date" name="due_on" required aria-label="Due Date" defaultValue={order.due_on ?? ""}
+                className={`${input} ${actionBox}`} />
+              <button className={`${btnGhost} ${actionBox}`}>Save Due Date</button>
+            </ActionForm>
+          ) : (
+            <span className="font-semibold">{formatLong(order.due_on!)}</span>
+          )}
+          {open && <DueBadge dueOn={order.due_on} today={today} />}
+        </div>
       )}
 
       {hasBackorder && editable && (

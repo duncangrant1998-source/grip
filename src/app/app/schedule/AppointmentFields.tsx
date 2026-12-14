@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { MAX_DAYS, MAX_HOURS, type LengthUnit } from "@/lib/booking";
+import { bookingEnd, MAX_DAYS, MAX_HOURS, type LengthUnit, type ShopHours } from "@/lib/booking";
+import { parseTimeToMinutes } from "@/lib/dates";
 import { input, label } from "@/components/ui";
 
 /** The parts of a booking that decide where it sits on the calendar. */
@@ -30,6 +31,7 @@ export function AppointmentFields({
   stacked = false,
   value,
   onChange,
+  due,
 }: {
   defaults?: Defaults;
   bays: { id: string; name: string }[];
@@ -39,6 +41,11 @@ export function AppointmentFields({
   /** Give both to hold the slot outside, e.g. so a calendar can move it. */
   value?: SlotValue;
   onChange?: (next: SlotValue) => void;
+  /**
+   * Give this to ask for the job's due date. `current` is a date already
+   * promised; without one the field follows the last day of the booking.
+   */
+  due?: { hours: ShopHours; current?: string | null };
 }) {
   const [own, setOwn] = useState<SlotValue>({
     date: defaults.date ?? "",
@@ -51,6 +58,13 @@ export function AppointmentFields({
   const set = (change: Partial<SlotValue>) => (onChange ?? setOwn)({ ...slot, ...change });
   const days = slot.unit === "days";
   const span = (cols: string) => (stacked ? "" : cols);
+
+  // The due date follows the booking until someone picks one.
+  const [promised, setPromised] = useState(due?.current ?? "");
+  const startMin = parseTimeToMinutes(slot.time);
+  const lastDay = due && slot.date && startMin != null
+    ? bookingEnd(slot.date, startMin, Number(slot.length), slot.unit, due.hours)?.date ?? slot.date
+    : slot.date;
 
   return (
     <div className={`grid gap-3 ${stacked ? "" : "sm:grid-cols-6"}`}>
@@ -92,6 +106,15 @@ export function AppointmentFields({
           {techs.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}
         </select>
       </div>
+      {due && (
+        <div className={span("sm:col-span-3")}>
+          <label className={label} htmlFor="due_on">Due Date</label>
+          <input id="due_on" type="date" name="due_on" required min={lastDay || undefined}
+            value={promised || lastDay} onChange={(e) => setPromised(e.target.value)}
+            className={`${input} w-full`} />
+          <p className="mt-1 text-xs text-steel">When the job has to be done. Set it later for long-term work.</p>
+        </div>
+      )}
       <div className={span("sm:col-span-6")}>
         <label className={label} htmlFor="concern">What is it coming in for?</label>
         <textarea id="concern" name="concern" rows={2} defaultValue={defaults.concern ?? ""} className={`${input} w-full`}
