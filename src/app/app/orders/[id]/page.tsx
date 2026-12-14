@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireSession, inShop } from "@/lib/auth";
 import { can, canTransition, statusChoices, type WorkOrderStatus } from "@/lib/permissions";
-import { getOrder, getShopTaxBps, listPricingTiers, listTaxRates, listTechnicians, searchParts } from "@/lib/queries";
+import { getOrder, getShopTaxBps, listPricingTiers, listTaxRates, listTechnicians, searchParts, type PartLine } from "@/lib/queries";
 import { getSettings, orderJobTime } from "@/lib/admin-queries";
 import { resolvePartSearch } from "@/lib/parts-queries";
 import {
@@ -24,6 +24,7 @@ import { btn, btnDanger, btnGhost, card, input, label } from "@/components/ui";
 import {
   addPart, removePart, setExemption, setLabourMode, setPartLineManufacturerWarranty,
   setPartLinePricingTier, setPartLineQty, setPartLineTaxable, setPartLineWarranty, setTax, setTaxRate, transition, changeStatus,
+  setPartLineJob,
 } from "../actions";
 import { describeAudit } from "./audit";
 import { DetailsEditor, NotesBox } from "./AutoSave";
@@ -33,11 +34,15 @@ import { AddLabourForm, LabourRow } from "./LabourEditor";
 import { CheckinPhotos } from "./CheckinPhotos";
 import { PartPriceCells } from "./PartPriceCells";
 import { PartWarrantyForm } from "./PartWarrantyForm";
+import { JobStack, type Job } from "./JobStack";
 
 export const dynamic = "force-dynamic";
 
 /** Dropdown value standing for "price typed by hand" — never sent as a tier. */
 const CUSTOM_PRICE = "__custom";
+
+/** Stands for "not on a job" where a job id is expected. */
+const LOOSE = "none";
 
 /** One size for every box in the header's action row. */
 const actionBox = "h-10 w-44 !text-sm";
@@ -56,14 +61,14 @@ export default async function WorkOrderPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ partq?: string; panel?: string; cq?: string }>;
+  searchParams: Promise<{ partq?: string; panel?: string; cq?: string; job?: string }>;
 }) {
   const session = await requireSession();
   if (!can(session.role, "workorders.view", session.extraRoles)) redirect("/app?denied=orders");
 
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { partq = "", panel, cq = "" } = await searchParams;
+  const { partq = "", panel, cq = "", job: searchJob } = await searchParams;
 
   const data = await getOrder(session, id);
   if (!data) notFound();
@@ -142,6 +147,264 @@ export default async function WorkOrderPage({
   const maySchedule = (movable || (!slot && ["approved", "scheduled"].includes(order.status))) &&
     can(session.role, "appointments.edit", session.extraRoles);
   const hasBackorder = parts.some((p) => p.qty_backordered > 0);
+
+  // --- jobs: each labour line is one, with the parts used on it ---------------
+  const jobIds = new Set(labour.map((l) => l.id));
+  const looseParts = parts.filter((p) => !p.labour_line_id || !jobIds.has(p.labour_line_id));
+  // Which job's part search the address is showing.
+  const searchingJob = searchJob && jobIds.has(searchJob) ? searchJob : LOOSE;
+
+  const partsTable = (list: PartLine[]) => (
+    <table className="w-full border-t border-slate-100 text-sm">
+      <thead className="text-left text-xs uppercase tracking-wide text-steel">
+        <tr>
+          <th className="px-5 py-2">Part</th>
+          <th className="px-3 py-2 text-right">Qty</th>
+          <th className="px-3 py-2 text-right">Price</th>
+          {showCost && <th className="px-3 py-2 text-right">Cost</th>}
+          <th className="px-3 py-2 text-right">Amount</th>
+          <th className="px-5 py-2">Added by</th>
+          {mayPart && <th className="px-3 py-2"></th>}
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-slate-100">
+        {list.map((p) => (
+              <tr key={p.id} className="align-top">
+                <td className="px-5 py-3">
+                  <div className="font-medium">
+                    {p.description}
+                    {p.is_warranty && (
+                      <span className="ml-2 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700">
+                        Warranty — no charge
+                      </span>
+                    )}
+                  </div>
+                  <div className="font-mono text-xs text-steel">{p.sku}</div>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <TaxToggle
+                      action={setPartLineTaxable}
+                      fields={{ work_order_id: order.id, line_id: p.id }}
+                      checked={p.is_taxable}
+                      disabled={!mayPart}
+                      label="Taxable"
+                    />
+                    {p.manufacturer_warranty_text && (
+                      <LineToggle
+                        action={setPartLineManufacturerWarranty}
+                        fields={{ work_order_id: order.id, line_id: p.id }}
+                        fieldName="show"
+                        checked={p.show_manufacturer_warranty}
+                        disabled={!mayPart}
+                        label="Show manufacturer warranty on invoice"
+                      />
+                    )}
+                    {mayPart && labour.length > 0 && (
+                      <LineSelect
+                        action={setPartLineJob}
+                        fields={{ work_order_id: order.id, line_id: p.id }}
+                        fieldName="labour_line_id"
+                        value={p.labour_line_id ?? ""}
+                        options={labour.map((l) => ({ value: l.id, label: `Job: ${l.description}` }))}
+                        emptyLabel="Not on a job"
+                        label="Job"
+                      />
+                    )}
+                    {mayPart && tierOptions.length > 0 && p.qty_consumed === 0 && (
+                      <LineSelect
+                        action={setPartLinePricingTier}
+                        fields={{ work_order_id: order.id, line_id: p.id }}
+                        fieldName="pricing_tier_id"
+                        value={p.price_is_manual ? CUSTOM_PRICE : (p.pricing_tier_id ?? "")}
+                        options={p.price_is_manual
+                          ? [{ value: CUSTOM_PRICE, label: "Custom price", disabled: true }, ...tierOptions]
+                          : tierOptions}
+                        label="CP pricing tier"
+                      />
+                    )}
+                  </div>
+                  {mayPart && (
+                    <PartWarrantyForm
+                      orderId={order.id} lineId={p.id} isWarranty={p.is_warranty} techs={techs}
+                    />
+                  )}
+                </td>
+                <td className="px-3 py-3 text-right tabular-nums">
+                  {mayPart && p.qty_consumed === 0 ? (
+                    <QtyBox action={setPartLineQty} fields={{ work_order_id: order.id, line_id: p.id }} qty={p.qty} />
+                  ) : p.qty}
+                  <div className="mt-0.5 flex flex-wrap justify-end gap-1 whitespace-nowrap text-[11px]">
+                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-700">in stock {p.on_hand}</span>
+                    {p.qty_consumed > 0 && <span className="rounded bg-violet-50 px-1.5 py-0.5 text-violet-700">used {p.qty_consumed}</span>}
+                    {(p.qty_reserved > 0 || p.qty_consumed === 0) && <span className="rounded bg-blue-50 px-1.5 py-0.5 text-blue-700">reserved {p.qty_reserved}</span>}
+                    {p.qty_backordered > 0 && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">backordered {p.qty_backordered}</span>}
+                  </div>
+                </td>
+                <PartPriceCells
+                  orderId={order.id} lineId={p.id} qty={p.qty} unitPrice={p.unit_price}
+                  unitCost={p.unit_cost} showCost={showCost} isWarranty={p.is_warranty}
+                  editable={mayPart}
+                />
+                <td className="px-5 py-3 text-xs text-steel">
+                  {p.edited_by_id && p.edited_by_id !== p.added_by_id
+                    ? <>Edited by {p.edited_by}<div>{dateTime(p.edited_at ?? p.created_at)}</div></>
+                    : <>{p.added_by}<div>{dateTime(p.created_at)}</div></>}
+                </td>
+                {mayPart && (
+                  <td className="px-3 py-3 text-right">
+                    {p.qty_consumed === 0 && (
+                      <ActionForm action={removePart} className="inline-block">
+                        <input type="hidden" name="work_order_id" value={order.id} />
+                        <input type="hidden" name="line_id" value={p.id} />
+                        <button className={btnDanger} title="Delete this part from the order and return it to stock">Delete</button>
+                      </ActionForm>
+                    )}
+                  </td>
+                )}
+              </tr>
+        ))}
+        {list.length === 0 && (
+          <tr><td colSpan={(showCost ? 6 : 5) + (mayPart ? 1 : 0)} className="px-5 py-4 text-center text-steel">No parts on this job yet.</td></tr>
+        )}
+      </tbody>
+    </table>
+  );
+
+  const partFinder = (jobId: string) => {
+    if (!mayPart) return null;
+    const searching = jobId === searchingJob;
+    return (
+          <div className="space-y-3 border-t border-slate-100 bg-slate-50 p-4">
+            <form action={`/app/orders/${order.id}#job-${jobId}`} className="flex gap-2">
+              <input type="hidden" name="job" value={jobId} />
+              <input
+                name="partq" defaultValue={searching ? partq : ""} aria-label="Search parts"
+                placeholder="Find a part by SKU or description…" className={`${input} flex-1`}
+              />
+              <button className={btn}>Find</button>
+            </form>
+
+            {searching && partSearch.vehicle && (
+              <p className="text-sm text-emerald-800">
+                Parts for {partSearch.vehicle.label} (from the VIN), matched on their &ldquo;Fits&rdquo; list or description.
+              </p>
+            )}
+            {searching && partSearch.vinError && <p className="text-sm text-red-700">{partSearch.vinError}</p>}
+            {searching && partq.trim() && hits.length === 0 && (
+              <p className="text-sm text-steel">No parts match &ldquo;{partq}&rdquo;.</p>
+            )}
+
+            {searching && hits.length > 0 && (
+              <div className="divide-y divide-slate-200 rounded-md border border-slate-200 bg-white">
+                {hits.map((h) => (
+                  <ActionForm key={h.id} action={addPart} className="flex flex-wrap items-center gap-3 px-3 py-2.5 text-sm">
+                    <input type="hidden" name="work_order_id" value={order.id} />
+                    <input type="hidden" name="part_id" value={h.id} />
+                    {jobId !== LOOSE && <input type="hidden" name="labour_line_id" value={jobId} />}
+                    <div className="min-w-0 flex-1">
+                      <div className="font-medium">{h.description}</div>
+                      <div className="text-xs text-steel">
+                        <span className="font-mono">{h.sku}</span>
+                        {h.bin_location && ` · bin ${h.bin_location}`}
+                        {" · "}{money(h.unit_price)}
+                        {showCost && h.unit_cost != null && ` · cost ${money(h.unit_cost)}`}
+                      </div>
+                    </div>
+                    <span className={`text-xs font-medium ${h.available > 0 ? "text-emerald-700" : "text-red-700"}`}>
+                      {h.available} available
+                    </span>
+                    <input name="qty" defaultValue={1} inputMode="numeric" aria-label="Quantity" className={`${input} w-16`} />
+                    {tierOptions.length > 0 && (
+                      <select
+                        name="pricing_tier_id" aria-label="CP pricing tier"
+                        defaultValue={defaultTierId ?? ""}
+                        className={`${input} px-2 py-1 text-xs`}
+                      >
+                        <option value="">Catalog price</option>
+                        {tierOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                      </select>
+                    )}
+                    <label className="flex items-center gap-1 text-xs text-steel">
+                      <input type="checkbox" name="allow_backorder" /> backorder
+                    </label>
+                    <button className={btn}>Add</button>
+                  </ActionForm>
+                ))}
+              </div>
+            )}
+          </div>
+    );
+  };
+
+  const amountOf = (list: PartLine[]) =>
+    list.reduce((n, p) => n + (p.is_warranty ? 0 : p.qty * Number(p.unit_price)), 0);
+  const flagsOf = (warranty: boolean, list: PartLine[]): Job["flags"] => [
+    ...(warranty ? [{ text: "Warranty", tone: "green" as const }] : []),
+    ...(list.some((p) => p.qty_backordered > 0) ? [{ text: "Backorder", tone: "amber" as const }] : []),
+  ];
+
+  const jobs: Job[] = labour.map((l) => {
+    const own = parts.filter((p) => p.labour_line_id === l.id);
+    return {
+      id: l.id,
+      title: l.description,
+      tech: l.tech_name ?? "",
+      partCount: own.length,
+      labour: l.is_warranty ? 0 : Math.round(Number(l.billed_hours) * Number(l.rate) * 100) / 100,
+      parts: amountOf(own),
+      flags: flagsOf(l.is_warranty, own),
+      content: (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs uppercase tracking-wide text-steel">
+              <tr>
+                <th className="px-5 py-2">Labour</th>
+                <th className="px-3 py-2 text-right">Billed hrs</th>
+                <th className="px-3 py-2 text-right">Actual hrs</th>
+                <th className="px-3 py-2 text-right">Rate</th>
+                <th className="px-3 py-2 text-right">Amount</th>
+                <th className="px-5 py-2">Added / edited by</th>
+              </tr>
+            </thead>
+            <tbody>
+              <LabourRow
+                orderId={order.id}
+                line={{
+                  id: l.id, description: l.description, billed_hours: l.billed_hours,
+                  actual_hours: l.actual_hours, rate: l.rate,
+                  billing_mode: l.billing_mode as "flat_rate" | "straight_time",
+                  tech_id: l.tech_id, is_taxable: l.is_taxable, is_warranty: l.is_warranty,
+                }}
+                provenance={provenance(l)}
+                editable={mayLabour}
+                isTech={isTech}
+                techs={techs}
+              />
+            </tbody>
+          </table>
+          {partsTable(own)}
+          {partFinder(l.id)}
+        </div>
+      ),
+    };
+  });
+
+  // Parts on no job: left from before jobs, or their job was deleted. Also
+  // where parts go while an order has no job at all.
+  const loose: Job | null = looseParts.length > 0 || (labour.length === 0 && mayPart) ? {
+    id: LOOSE,
+    title: "Parts not on a job",
+    tech: "",
+    partCount: looseParts.length,
+    labour: 0,
+    parts: amountOf(looseParts),
+    flags: flagsOf(false, looseParts),
+    content: (
+      <div className="overflow-x-auto">
+        {partsTable(looseParts)}
+        {partFinder(LOOSE)}
+      </div>
+    ),
+  } : null;
 
   return (
     <div className="space-y-6">
@@ -255,49 +518,22 @@ export default async function WorkOrderPage({
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_26rem] xl:items-start">
         <div className="min-w-0 space-y-6">
-      {/* Labour ---------------------------------------------------------------- */}
-      <section className={`${card} overflow-x-auto`}>
+      {/* Jobs: labour and parts together ------------------------------------- */}
+      <section id="parts" className={`${card} scroll-mt-4 overflow-hidden`}>
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
-          <h2 className="font-semibold">Labour</h2>
+          <h2 className="font-semibold">Jobs</h2>
           <span className="text-xs text-steel">
-            Default: {MODE_LABELS[order.labour_billing_mode]}
-            {mayLabour && " · click any box to edit; it saves when you click away"}
+            Default: {MODE_LABELS[order.labour_billing_mode]} · click a job to open it
           </span>
         </div>
 
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase tracking-wide text-steel">
-            <tr>
-              <th className="px-5 py-2">Work</th>
-              <th className="px-3 py-2 text-right">Billed hrs</th>
-              <th className="px-3 py-2 text-right">Actual hrs</th>
-              <th className="px-3 py-2 text-right">Rate</th>
-              <th className="px-3 py-2 text-right">Amount</th>
-              <th className="px-5 py-2">Added / edited by</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {labour.map((l) => (
-              <LabourRow
-                key={l.id}
-                orderId={order.id}
-                line={{
-                  id: l.id, description: l.description, billed_hours: l.billed_hours,
-                  actual_hours: l.actual_hours, rate: l.rate,
-                  billing_mode: l.billing_mode as "flat_rate" | "straight_time",
-                  tech_id: l.tech_id, is_taxable: l.is_taxable, is_warranty: l.is_warranty,
-                }}
-                provenance={provenance(l)}
-                editable={mayLabour}
-                isTech={isTech}
-                techs={techs}
-              />
-            ))}
-            {labour.length === 0 && (
-              <tr><td colSpan={6} className="px-5 py-6 text-center text-steel">No labour yet.</td></tr>
-            )}
-          </tbody>
-        </table>
+        <JobStack
+          orderId={order.id} jobs={jobs} loose={loose}
+          openJob={partq.trim() ? searchingJob : undefined}
+        />
+        {labour.length === 0 && !loose && (
+          <p className="px-5 py-6 text-center text-sm text-steel">No jobs yet.</p>
+        )}
 
         {mayLabour && (
           <AddLabourForm
@@ -315,175 +551,6 @@ export default async function WorkOrderPage({
       {/* Notes for the customer --------------------------------------------------- */}
       <section className={`${card} p-5`}>
         <NotesBox orderId={order.id} value={order.notes} editable={mayNotes} />
-      </section>
-
-      {/* Parts ---------------------------------------------------------------- */}
-      <section id="parts" className={`${card} scroll-mt-4 overflow-x-auto`}>
-        <div className="border-b border-slate-100 px-5 py-3">
-          <h2 className="font-semibold">Parts</h2>
-        </div>
-
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase tracking-wide text-steel">
-            <tr>
-              <th className="px-5 py-2">Part</th>
-              <th className="px-3 py-2 text-right">Qty</th>
-              <th className="px-3 py-2 text-right">Price</th>
-              {showCost && <th className="px-3 py-2 text-right">Cost</th>}
-              <th className="px-3 py-2 text-right">Amount</th>
-              <th className="px-5 py-2">Added by</th>
-              {mayPart && <th className="px-3 py-2"></th>}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {parts.map((p) => (
-              <tr key={p.id} className="align-top">
-                <td className="px-5 py-3">
-                  <div className="font-medium">
-                    {p.description}
-                    {p.is_warranty && (
-                      <span className="ml-2 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700">
-                        Warranty — no charge
-                      </span>
-                    )}
-                  </div>
-                  <div className="font-mono text-xs text-steel">{p.sku}</div>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <TaxToggle
-                      action={setPartLineTaxable}
-                      fields={{ work_order_id: order.id, line_id: p.id }}
-                      checked={p.is_taxable}
-                      disabled={!mayPart}
-                      label="Taxable"
-                    />
-                    {p.manufacturer_warranty_text && (
-                      <LineToggle
-                        action={setPartLineManufacturerWarranty}
-                        fields={{ work_order_id: order.id, line_id: p.id }}
-                        fieldName="show"
-                        checked={p.show_manufacturer_warranty}
-                        disabled={!mayPart}
-                        label="Show manufacturer warranty on invoice"
-                      />
-                    )}
-                    {mayPart && tierOptions.length > 0 && p.qty_consumed === 0 && (
-                      <LineSelect
-                        action={setPartLinePricingTier}
-                        fields={{ work_order_id: order.id, line_id: p.id }}
-                        fieldName="pricing_tier_id"
-                        value={p.price_is_manual ? CUSTOM_PRICE : (p.pricing_tier_id ?? "")}
-                        options={p.price_is_manual
-                          ? [{ value: CUSTOM_PRICE, label: "Custom price", disabled: true }, ...tierOptions]
-                          : tierOptions}
-                        label="CP pricing tier"
-                      />
-                    )}
-                  </div>
-                  {mayPart && (
-                    <PartWarrantyForm
-                      orderId={order.id} lineId={p.id} isWarranty={p.is_warranty} techs={techs}
-                    />
-                  )}
-                </td>
-                <td className="px-3 py-3 text-right tabular-nums">
-                  {mayPart && p.qty_consumed === 0 ? (
-                    <QtyBox action={setPartLineQty} fields={{ work_order_id: order.id, line_id: p.id }} qty={p.qty} />
-                  ) : p.qty}
-                  <div className="mt-0.5 flex flex-wrap justify-end gap-1 whitespace-nowrap text-[11px]">
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-700">in stock {p.on_hand}</span>
-                    {p.qty_consumed > 0 && <span className="rounded bg-violet-50 px-1.5 py-0.5 text-violet-700">used {p.qty_consumed}</span>}
-                    {(p.qty_reserved > 0 || p.qty_consumed === 0) && <span className="rounded bg-blue-50 px-1.5 py-0.5 text-blue-700">reserved {p.qty_reserved}</span>}
-                    {p.qty_backordered > 0 && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">backordered {p.qty_backordered}</span>}
-                  </div>
-                </td>
-                <PartPriceCells
-                  orderId={order.id} lineId={p.id} qty={p.qty} unitPrice={p.unit_price}
-                  unitCost={p.unit_cost} showCost={showCost} isWarranty={p.is_warranty}
-                  editable={mayPart}
-                />
-                <td className="px-5 py-3 text-xs text-steel">
-                  {p.edited_by_id && p.edited_by_id !== p.added_by_id
-                    ? <>Edited by {p.edited_by}<div>{dateTime(p.edited_at ?? p.created_at)}</div></>
-                    : <>{p.added_by}<div>{dateTime(p.created_at)}</div></>}
-                </td>
-                {mayPart && (
-                  <td className="px-3 py-3 text-right">
-                    {p.qty_consumed === 0 && (
-                      <ActionForm action={removePart} className="inline-block">
-                        <input type="hidden" name="work_order_id" value={order.id} />
-                        <input type="hidden" name="line_id" value={p.id} />
-                        <button className={btnDanger} title="Delete this part from the order and return it to stock">Delete</button>
-                      </ActionForm>
-                    )}
-                  </td>
-                )}
-              </tr>
-            ))}
-            {parts.length === 0 && (
-              <tr><td colSpan={(showCost ? 6 : 5) + (mayPart ? 1 : 0)} className="px-5 py-6 text-center text-steel">No parts yet.</td></tr>
-            )}
-          </tbody>
-        </table>
-
-        {mayPart && (
-          <div className="space-y-3 border-t border-slate-100 bg-slate-50 p-4">
-            <form className="flex gap-2">
-              <input
-                name="partq" defaultValue={partq} aria-label="Search parts"
-                placeholder="Find a part by SKU or description…" className={`${input} flex-1`}
-              />
-              <button className={btn}>Find</button>
-            </form>
-
-            {partSearch.vehicle && (
-              <p className="text-sm text-emerald-800">
-                Parts for {partSearch.vehicle.label} (from the VIN), matched on their &ldquo;Fits&rdquo; list or description.
-              </p>
-            )}
-            {partSearch.vinError && <p className="text-sm text-red-700">{partSearch.vinError}</p>}
-            {partq.trim() && hits.length === 0 && (
-              <p className="text-sm text-steel">No parts match &ldquo;{partq}&rdquo;.</p>
-            )}
-
-            {hits.length > 0 && (
-              <div className="divide-y divide-slate-200 rounded-md border border-slate-200 bg-white">
-                {hits.map((h) => (
-                  <ActionForm key={h.id} action={addPart} className="flex flex-wrap items-center gap-3 px-3 py-2.5 text-sm">
-                    <input type="hidden" name="work_order_id" value={order.id} />
-                    <input type="hidden" name="part_id" value={h.id} />
-                    <div className="min-w-0 flex-1">
-                      <div className="font-medium">{h.description}</div>
-                      <div className="text-xs text-steel">
-                        <span className="font-mono">{h.sku}</span>
-                        {h.bin_location && ` · bin ${h.bin_location}`}
-                        {" · "}{money(h.unit_price)}
-                        {showCost && h.unit_cost != null && ` · cost ${money(h.unit_cost)}`}
-                      </div>
-                    </div>
-                    <span className={`text-xs font-medium ${h.available > 0 ? "text-emerald-700" : "text-red-700"}`}>
-                      {h.available} available
-                    </span>
-                    <input name="qty" defaultValue={1} inputMode="numeric" aria-label="Quantity" className={`${input} w-16`} />
-                    {tierOptions.length > 0 && (
-                      <select
-                        name="pricing_tier_id" aria-label="CP pricing tier"
-                        defaultValue={defaultTierId ?? ""}
-                        className={`${input} px-2 py-1 text-xs`}
-                      >
-                        <option value="">Catalog price</option>
-                        {tierOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                      </select>
-                    )}
-                    <label className="flex items-center gap-1 text-xs text-steel">
-                      <input type="checkbox" name="allow_backorder" /> backorder
-                    </label>
-                    <button className={btn}>Add</button>
-                  </ActionForm>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
       </section>
         </div>
 
@@ -579,7 +646,7 @@ export default async function WorkOrderPage({
       {/* Time logged on this job ------------------------------------------------ */}
       {jobTime.length > 0 && (
         <section>
-          <h2 className="mb-3 font-semibold">Time on this job</h2>
+          <h2 className="mb-3 font-semibold">Time on this order</h2>
           <ul className={`${card} divide-y divide-slate-100 text-sm`}>
             {jobTime.map((t) => (
               <li key={t.employee_id} className="flex items-center justify-between px-4 py-2.5">

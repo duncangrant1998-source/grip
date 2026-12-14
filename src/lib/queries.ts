@@ -104,6 +104,7 @@ export type LabourLine = {
 };
 
 export type PartLine = {
+  labour_line_id: string | null;
   id: string; part_id: string; sku: string; description: string; qty: number;
   unit_price: string; unit_cost?: string; qty_reserved: number; qty_consumed: number;
   qty_backordered: number; is_taxable: boolean; is_warranty: boolean;
@@ -173,6 +174,8 @@ export async function getOrder(session: Session, id: string) {
       SELECT pl.id, pl.part_id, p.sku, pl.description, pl.qty, pl.unit_price,
              ${showCost ? tx`pl.unit_cost,` : tx``}
              pl.qty_reserved, pl.qty_consumed, pl.qty_backordered, pl.is_taxable, pl.is_warranty,
+             -- The job (labour line) the part belongs to; null before migration 0036.
+             to_jsonb(pl) ->> 'labour_line_id' AS labour_line_id,
              pl.pricing_tier_id, p.manufacturer_warranty_text, pl.show_manufacturer_warranty,
              coalesce(s.qty_on_hand, 0) AS on_hand,
              -- Read through to_jsonb so this query works whether or not migration

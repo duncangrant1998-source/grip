@@ -84,8 +84,7 @@ export function ClassicTemplate(p: PrintProps) {
       </div>
 
       <ConcernTable concern={order.concern} className="mt-6" />
-      <LabourTable labour={labour} className="mt-6" />
-      <PartsTable parts={parts} className="mt-6" />
+      <JobsTable labour={labour} parts={parts} className="mt-6" />
       {order.notes && <Notes notes={order.notes} className="mt-6" />}
 
       <section className="ml-auto mt-8 max-w-xs space-y-1 text-sm">
@@ -130,8 +129,7 @@ export function ModernTemplate(p: PrintProps) {
           </div>
         </div>
         <ConcernTable concern={order.concern} className="mt-6" />
-        <LabourTable labour={labour} className="mt-6" />
-        <PartsTable parts={parts} className="mt-6" />
+        <JobsTable labour={labour} parts={parts} className="mt-6" />
         {order.notes && <Notes notes={order.notes} className="mt-6" />}
 
         <section className="ml-auto mt-8 max-w-xs space-y-1 rounded-lg bg-slate-50 p-4 text-sm">
@@ -174,8 +172,7 @@ export function MinimalTemplate(p: PrintProps) {
 
       <div className="mx-auto mt-8 max-w-xl">
         <ConcernTable concern={order.concern} className="mb-6" bare />
-        <LabourTable labour={labour} className="" bare />
-        <PartsTable parts={parts} className="mt-6" bare />
+        <JobsTable labour={labour} parts={parts} className="" bare />
         {order.notes && <Notes notes={order.notes} className="mt-6" />}
 
         <section className="mx-auto mt-10 max-w-xs space-y-1 text-sm">
@@ -257,56 +254,62 @@ function ConcernTable({ concern, className, bare }: { concern: string | null; cl
   );
 }
 
-function LabourTable({ labour, className, bare }: { labour: Labour[]; className: string; bare?: boolean }) {
-  if (labour.length === 0) return null;
-  return (
-    <table className={`w-full text-sm ${className}`}>
-      <thead className={`border-b ${bare ? "border-slate-200" : "border-slate-300"} text-left text-xs uppercase tracking-wide text-steel`}>
-        <tr>
-          <th className="py-2">Labour</th>
-          <th className="py-2 text-right">Hours</th>
-          <th className="py-2 text-right">Rate</th>
-          <th className="py-2 text-right">Amount</th>
-        </tr>
-      </thead>
-      <tbody className="divide-y divide-slate-100">
-        {labour.map((l) => (
-          <tr key={l.id}>
-            <td className="py-2">{l.description}</td>
-            <td className="py-2 text-right tabular-nums">{hours(l.billed_hours)}</td>
-            <td className="py-2 text-right tabular-nums">{money(l.rate)}</td>
-            <td className="py-2 text-right tabular-nums">{money(Number(l.billed_hours) * Number(l.rate))}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
+/**
+ * One block per job: the job and what it comes to, then its labour and the
+ * parts used on it. Parts on no job are listed last.
+ */
+function JobsTable({ labour, parts, className, bare }: { labour: Labour[]; parts: Part[]; className: string; bare?: boolean }) {
+  if (labour.length === 0 && parts.length === 0) return null;
+  const jobIds = new Set(labour.map((l) => l.id));
+  const blocks: { key: string; title: string; labour: Labour | null; parts: Part[] }[] = labour.map((l) => ({
+    key: l.id, title: l.description, labour: l, parts: parts.filter((p) => p.labour_line_id === l.id),
+  }));
+  const loose = parts.filter((p) => !p.labour_line_id || !jobIds.has(p.labour_line_id));
+  if (loose.length) blocks.push({ key: "none", title: labour.length ? "Other parts" : "Parts", labour: null, parts: loose });
 
-function PartsTable({ parts, className, bare }: { parts: Part[]; className: string; bare?: boolean }) {
-  if (parts.length === 0) return null;
+  const labourAmount = (l: Labour) => (l.is_warranty ? 0 : Number(l.billed_hours) * Number(l.rate));
+  const partAmount = (p: Part) => (p.is_warranty ? 0 : p.qty * Number(p.unit_price));
+  const rule = bare ? "border-slate-200" : "border-slate-300";
+
   return (
     <table className={`w-full text-sm ${className}`}>
-      <thead className={`border-b ${bare ? "border-slate-200" : "border-slate-300"} text-left text-xs uppercase tracking-wide text-steel`}>
+      <thead className={`border-b ${rule} text-left text-xs uppercase tracking-wide text-steel`}>
         <tr>
-          <th className="py-2">Parts</th>
-          <th className="py-2 text-right">Qty</th>
-          <th className="py-2 text-right">Price</th>
+          <th className="py-2">Job</th>
+          <th className="py-2 text-right">Qty / Hours</th>
+          <th className="py-2 text-right">Price / Rate</th>
           <th className="py-2 text-right">Amount</th>
         </tr>
       </thead>
-      <tbody className="divide-y divide-slate-100">
-        {parts.map((p) => (
-          <tr key={p.id}>
-            <td className="py-2">
-              {p.description} <span className="font-mono text-xs text-steel">{p.sku}</span>
+      {blocks.map((b) => (
+        <tbody key={b.key} className={`border-b ${rule} break-inside-avoid`}>
+          <tr className="font-semibold">
+            <td className="pb-1 pt-3" colSpan={3}>{b.title}</td>
+            <td className="pb-1 pt-3 text-right tabular-nums">
+              {money((b.labour ? labourAmount(b.labour) : 0) + b.parts.reduce((n, p) => n + partAmount(p), 0))}
             </td>
-            <td className="py-2 text-right tabular-nums">{p.qty}</td>
-            <td className="py-2 text-right tabular-nums">{money(p.unit_price)}</td>
-            <td className="py-2 text-right tabular-nums">{money(p.qty * Number(p.unit_price))}</td>
           </tr>
-        ))}
-      </tbody>
+          {b.labour && (
+            <tr>
+              <td className="py-1 pl-4">Labour{b.labour.is_warranty && " (warranty)"}</td>
+              <td className="py-1 text-right tabular-nums">{hours(b.labour.billed_hours)}</td>
+              <td className="py-1 text-right tabular-nums">{money(b.labour.rate)}</td>
+              <td className="py-1 text-right tabular-nums">{money(labourAmount(b.labour))}</td>
+            </tr>
+          )}
+          {b.parts.map((p) => (
+            <tr key={p.id}>
+              <td className="py-1 pl-4">
+                {p.description} <span className="font-mono text-xs text-steel">{p.sku}</span>
+                {p.is_warranty && " (warranty)"}
+              </td>
+              <td className="py-1 text-right tabular-nums">{p.qty}</td>
+              <td className="py-1 text-right tabular-nums">{money(p.unit_price)}</td>
+              <td className="py-1 text-right tabular-nums">{money(partAmount(p))}</td>
+            </tr>
+          ))}
+        </tbody>
+      ))}
     </table>
   );
 }

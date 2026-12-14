@@ -253,7 +253,7 @@ export function LabourRow({
           <ActionForm action={removeLabour} className="mt-1.5">
             <input type="hidden" name="work_order_id" value={orderId} />
             <input type="hidden" name="line_id" value={line.id} />
-            <button className={btnDanger}>Delete</button>
+            <button className={btnDanger} title="Delete this job. Its parts stay on the order, under Parts not on a job.">Delete Job</button>
           </ActionForm>
         )}
       </td>
@@ -347,6 +347,7 @@ export function AddLabourForm({
         const pf = new FormData();
         pf.set("work_order_id", orderId);
         pf.set("code", withParts);
+        if (r.jobId) pf.set("labour_line_id", r.jobId);
         const pr = await addShortcutParts({}, pf);
         if (pr.error) setError(`The labour was added, but the parts weren't: ${pr.error}`);
       }
@@ -374,7 +375,7 @@ export function AddLabourForm({
         />
       </div>
       <div className="sm:col-span-10">
-        <label className={label} htmlFor="l-desc">Description</label>
+        <label className={label} htmlFor="l-desc">New job description</label>
         <input
           id="l-desc" ref={descRef} value={f.description} maxLength={300}
           onChange={(e) => patch({ description: e.target.value })}
@@ -438,7 +439,7 @@ export function AddLabourForm({
             <input type="checkbox" checked={f.taxable} onChange={(e) => patch({ taxable: e.target.checked })} /> Taxable
           </label>
         )}
-        <button className={btn} disabled={pending}>{pending ? "Adding…" : "Add labour"}</button>
+        <button className={btn} disabled={pending}>{pending ? "Adding…" : "Add Job"}</button>
         {error && <span role="alert" className="text-sm text-red-700">{error}</span>}
       </div>
       <p className="text-xs text-steel sm:col-span-12">

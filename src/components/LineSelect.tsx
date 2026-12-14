@@ -6,11 +6,11 @@ import { input } from "@/components/ui";
 
 /**
  * A select that saves itself the moment it changes — the per-line CP pricing
- * tier dropdown. Same instant-apply pattern as TaxToggle / LineToggle, for a
+ * tier and job dropdowns. Same instant-apply pattern as TaxToggle / LineToggle, for a
  * dropdown instead of a checkbox.
  */
 export function LineSelect({
-  action, fields, fieldName, value, options, disabled, label,
+  action, fields, fieldName, value, options, disabled, label, emptyLabel = "Catalog price",
 }: {
   action: (prev: ActionState, form: FormData) => Promise<ActionState>;
   fields: Record<string, string>;
@@ -19,6 +19,8 @@ export function LineSelect({
   options: { value: string; label: string; disabled?: boolean }[];
   disabled?: boolean;
   label: string;
+  /** What the no-value choice is called. */
+  emptyLabel?: string;
 }) {
   const [v, setV] = useState(value);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +49,7 @@ export function LineSelect({
         value={v} onChange={(e) => change(e.target.value)} disabled={disabled || pending}
         aria-label={label} className={`${input} px-1.5 py-0.5 text-xs`}
       >
-        <option value="">Catalog price</option>
+        <option value="">{emptyLabel}</option>
         {options.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
       </select>
       {error && <span role="alert" className="text-red-700">{error}</span>}
