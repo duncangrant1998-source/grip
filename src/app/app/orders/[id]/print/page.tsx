@@ -59,17 +59,20 @@ export default async function PrintPage({ params }: { params: Promise<{ id: stri
         <PrintButton />
       </div>
 
-      <Template
-        shop={shop}
-        order={order}
-        labour={labour}
-        parts={parts}
-        taxes={taxes}
-        isInvoice={isInvoice}
-        docTitle={docTitle}
-        docDate={docDate}
-        logoPosition={shop?.invoice_logo_position ?? "left"}
-      />
+      {/* The sheet as the customer gets it: white even in dark mode. */}
+      <div className="paper">
+        <Template
+          shop={shop}
+          order={order}
+          labour={labour}
+          parts={parts}
+          taxes={taxes}
+          isInvoice={isInvoice}
+          docTitle={docTitle}
+          docDate={docDate}
+          logoPosition={shop?.invoice_logo_position ?? "left"}
+        />
+      </div>
     </div>
   );
 }

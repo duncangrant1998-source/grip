@@ -1,15 +1,13 @@
 import type { Config } from "tailwindcss";
+import { darkMode, extend } from "./tailwind.dark";
 
 export default {
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
+      ...extend,
       colors: {
-        ink: "#12151a",
-        steel: "#5b6673",
-        shop: "#d64818",
-        // shop at 10% on white, opaque so it looks the same on grey tab bars.
-        "shop-tint": "#fbede9",
+        ...extend.colors,
         navy: "#1b2a41",
         blueline: "#c7d2e0",
       },
@@ -32,5 +30,5 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [darkMode],
 } satisfies Config;

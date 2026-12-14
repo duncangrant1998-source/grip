@@ -12,6 +12,11 @@ body {
 
 /* A <summary> used as a dropdown trigger (role pickers, etc.) shouldn't show
    the browser's built-in disclosure triangle — we draw our own affordance. */
+/* The grey-tread logo only shows in dark mode (tailwind.dark.ts). */
+.logo-dark {
+  display: none;
+}
+
 summary.no-marker {
   list-style: none;
 }

@@ -4,6 +4,7 @@ import { unreadNotificationCount } from "@/lib/platform-queries";
 import { unreadMessageCount } from "@/lib/messaging-queries";
 import { AppNav, type AppNavLink } from "@/components/AppNav";
 import { Logo } from "@/components/Logo";
+import { getTheme } from "@/lib/theme";
 import { logout } from "../login/actions";
 
 const NAV: Record<Department, { href: string; label: string }> = {
@@ -45,10 +46,13 @@ export default async function PortalLayout({ children }: { children: React.React
   }
   if (can(session.role, "settings.manage", session.extraRoles)) links.push({ href: "/app/shop", label: "My Shop" });
   if (can(session.role, "timeclock.own", session.extraRoles)) links.push({ href: "/app/time", label: "Time clock" });
+  links.push({ href: "/app/settings", label: "Settings" });
   if (session.isPlatformAdmin) links.push({ href: "/platform", label: "Platform", badge: unreadCount });
 
+  const theme = await getTheme();
+
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen" data-theme={theme}>
       <header className="border-b border-slate-200 bg-white print:hidden">
         <AppNav
           logo={<Logo className="h-9" />}

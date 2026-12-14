@@ -105,7 +105,7 @@ function MockDoc({ template, logoPos }: { template: InvoiceTemplate; logoPos: In
 
   if (template === "modern") {
     return (
-      <div className="aspect-[4/3] w-full overflow-hidden rounded border border-slate-200 bg-white p-2">
+      <div className="paper aspect-[4/3] w-full overflow-hidden rounded border border-slate-200 bg-white p-2">
         <div className="-m-2 mb-2 bg-shop/90 p-2">
           <div className={`mb-1 flex ${justify}`}>
             <div className="h-3 w-6 rounded-sm bg-white/80" />
@@ -123,7 +123,7 @@ function MockDoc({ template, logoPos }: { template: InvoiceTemplate; logoPos: In
 
   if (template === "minimal") {
     return (
-      <div className="aspect-[4/3] w-full overflow-hidden rounded border border-slate-200 bg-white p-2.5">
+      <div className="paper aspect-[4/3] w-full overflow-hidden rounded border border-slate-200 bg-white p-2.5">
         <div className={`mb-1 flex ${justify}`}>{logo}</div>
         {header("bg-slate-200")}
         <div className="mx-auto mt-2 h-1 w-1/4 rounded bg-slate-200" />
@@ -136,7 +136,7 @@ function MockDoc({ template, logoPos }: { template: InvoiceTemplate; logoPos: In
   }
 
   return (
-    <div className="aspect-[4/3] w-full overflow-hidden rounded border border-slate-200 bg-white p-2.5">
+    <div className="paper aspect-[4/3] w-full overflow-hidden rounded border border-slate-200 bg-white p-2.5">
       <div className={`mb-1 flex ${justify}`}>{logo}</div>
       {header("bg-slate-200")}
       <div className="mt-2 h-px w-full bg-slate-300" />

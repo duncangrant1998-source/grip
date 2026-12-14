@@ -6,7 +6,7 @@ export const input =
 /** Every button is one size. The variants below differ only in colour. */
 const btnSize = "capitalize rounded-md border px-3.5 py-2 text-sm font-semibold transition disabled:opacity-60";
 
-export const btn = `${btnSize} border-ink bg-ink text-white hover:bg-black`;
+export const btn = `${btnSize} border-ink bg-ink text-white hover:bg-ink-hover`;
 
 export const btnGhost = `${btnSize} border-slate-300 bg-white hover:bg-slate-50`;
 
