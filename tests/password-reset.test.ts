@@ -86,13 +86,16 @@ describe("complete_password_reset", () => {
   });
 
   test("revokes the account's live sessions", async () => {
+    // Not parts_advisor: the rate-limit test above has used up its hourly links.
     const [{ create_session: sid }] = await app().begin((tx) =>
-      tx<{ create_session: string }[]>`SELECT grip.create_session(${a.users.parts_advisor}, 7, NULL)`);
+      tx<{ create_session: string }[]>`SELECT grip.create_session(${a.users.shop_admin}, 7, NULL)`);
+    const resolve = () => app().begin((tx) => tx`SELECT * FROM grip.resolve_session(${sid})`);
+    expect(await resolve()).toHaveLength(1);
 
-    const { raw } = await issue(a.users.parts_advisor);
+    const { raw, issued } = await issue(a.users.shop_admin);
+    expect(issued).toBe(true);
     await app().begin((tx) => tx`SELECT grip.complete_password_reset(${hashToken(raw)}, 'fresh-hash')`);
 
-    const rows = await app().begin((tx) => tx`SELECT * FROM grip.resolve_session(${sid})`);
-    expect(rows).toHaveLength(0);
+    expect(await resolve()).toHaveLength(0);
   });
 });

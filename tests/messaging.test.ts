@@ -85,10 +85,14 @@ describe("tenant and participant isolation", () => {
     shop = await createShop("msg-shop");
     other = await createShop("msg-other");
     await send("service_advisor", shop.users["technician"], "shop A only");
-    await send("service_advisor", other.users["technician"], "shop B only");
+    await send("service_advisor", other.users["technician"], "shop B only", other);
 
-    const seenFromA = await as("shop_admin", (tx) => tx<Row[]>`SELECT * FROM grip.messages`);
-    expect(seenFromA.map((m) => m.body)).toEqual(["shop A only"]);
+    // Read as the technician in each shop: a participant, so what is left out
+    // is left out by the tenant boundary.
+    const bodies = async (s: Shop) =>
+      (await as("technician", (tx) => tx<Row[]>`SELECT body FROM grip.messages`, s)).map((m) => m.body);
+    expect(await bodies(shop)).toEqual(["shop A only"]);
+    expect(await bodies(other)).toEqual(["shop B only"]);
   });
 
   test("within the same shop, a third coworker cannot read someone else's DM", async () => {
@@ -111,7 +115,8 @@ describe("tenant and participant isolation", () => {
     // The two actual participants still see it fine.
     const forSender = await as("service_advisor", (tx) => tx<Row[]>`
       SELECT * FROM grip.messages WHERE thread_id = ${threadId}`);
-    expect(forSender).toHaveLength(1);
+    // The pair shares one thread, so earlier messages between them are in it too.
+    expect(forSender.map((m) => m.body)).toContain("private to these two");
   });
 
   test("mark_thread_read is a no-op for someone not on the thread, and marks read for a participant", async () => {
