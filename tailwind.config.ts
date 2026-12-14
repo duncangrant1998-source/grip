@@ -8,6 +8,8 @@ export default {
         ink: "#12151a",
         steel: "#5b6673",
         shop: "#d64818",
+        // shop at 10% on white, opaque so it looks the same on grey tab bars.
+        "shop-tint": "#fbede9",
         navy: "#1b2a41",
         blueline: "#c7d2e0",
       },

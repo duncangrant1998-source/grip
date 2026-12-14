@@ -26,3 +26,6 @@ export const STATUS_STYLES: Record<string, string> = {
   closed: "bg-emerald-100 text-emerald-800",
   cancelled: "bg-red-50 text-red-700",
 };
+
+/** The selected item in any top bar, side menu or tab row. */
+export const navActive = "bg-shop-tint text-shop";

@@ -6,7 +6,7 @@ import { activeSuppliers, listPurchaseOrders } from "@/lib/parts-queries";
 import { listTaxRates } from "@/lib/queries";
 import { dateOnly, money } from "@/lib/format";
 import { ActionForm } from "@/components/ActionForm";
-import { btn, card, input, label } from "@/components/ui";
+import { btn, card, input, label, navActive } from "@/components/ui";
 import { PagedTable } from "@/components/PagedTable";
 import { PoBadge } from "@/components/PoBadge";
 import { createPurchaseOrder } from "./actions";
@@ -42,7 +42,7 @@ export default async function PurchaseOrdersPage({
       <div className="flex gap-1 self-start rounded-lg bg-slate-100 p-1 text-sm w-fit">
         {TABS.map((t) => (
           <Link key={t.key} href={`/app/parts/orders?scope=${t.key}`}
-            className={`rounded-md px-3 py-1.5 font-medium ${scope === t.key ? "bg-white shadow-sm" : "text-steel hover:text-ink"}`}>
+            className={`rounded-md px-3 py-1.5 font-medium ${scope === t.key ? navActive : "text-steel hover:text-ink"}`}>
             {t.label}
           </Link>
         ))}

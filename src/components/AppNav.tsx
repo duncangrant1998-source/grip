@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { isNavActive } from "@/lib/nav";
+import { navActive } from "@/components/ui";
 
 export type AppNavLink = {
   href: string;
@@ -43,7 +45,7 @@ export function AppNav({
 
         <nav className="ml-4 hidden flex-wrap gap-1 text-sm lg:flex">
           {links.map((link) => (
-            <NavLink key={link.href} href={link.href} active={pathname === link.href}>
+            <NavLink key={link.href} href={link.href} active={isNavActive(link.href, pathname)}>
               {link.label}
               {!!link.badge && (
                 <span className="ml-1.5 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
@@ -87,7 +89,7 @@ export function AppNav({
                 href={link.href}
                 onClick={close}
                 className={`capitalize flex items-center justify-between rounded-md px-3 py-2.5 text-sm font-medium ${
-                  pathname === link.href ? "bg-slate-100 text-ink" : "text-steel hover:bg-slate-50 hover:text-ink"
+                  isNavActive(link.href, pathname) ? navActive : "text-steel hover:bg-slate-50 hover:text-ink"
                 }`}
               >
                 <span>{link.label}</span>
@@ -121,8 +123,9 @@ function NavLink({ href, active, children }: { href: string; active: boolean; ch
   return (
     <Link
       href={href}
+      aria-current={active ? "page" : undefined}
       className={`capitalize flex items-center rounded-md px-3 py-1.5 font-medium ${
-        active ? "bg-slate-100 text-ink" : "text-steel hover:bg-slate-100 hover:text-ink"
+        active ? navActive : "text-steel hover:bg-slate-100 hover:text-ink"
       }`}
     >
       {children}

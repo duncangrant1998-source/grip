@@ -7,7 +7,7 @@ import { dateTime, money } from "@/lib/format";
 import { ActionForm } from "@/components/ActionForm";
 import { PagedTable } from "@/components/PagedTable";
 import { PoBadge } from "@/components/PoBadge";
-import { btn, card, input, label } from "@/components/ui";
+import { btn, card, input, label, navActive } from "@/components/ui";
 import { startSale } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -51,7 +51,7 @@ export default async function SalesPage({
       <div className="flex w-fit gap-1 rounded-lg bg-slate-100 p-1 text-sm">
         {TABS.map((t) => (
           <Link key={t.key} href={`/app/parts/sales?scope=${t.key}`}
-            className={`capitalize rounded-md px-3 py-1.5 font-medium ${scope === t.key ? "bg-white shadow-sm" : "text-steel hover:text-ink"}`}>
+            className={`capitalize rounded-md px-3 py-1.5 font-medium ${scope === t.key ? navActive : "text-steel hover:text-ink"}`}>
             {t.label}
           </Link>
         ))}

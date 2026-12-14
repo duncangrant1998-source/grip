@@ -9,7 +9,7 @@ import {
 import { money } from "@/lib/format";
 import { ActionForm } from "@/components/ActionForm";
 import { LiveRefresh } from "@/components/LiveRefresh";
-import { btn, btnGhost, card, input } from "@/components/ui";
+import { btn, btnGhost, card, input, navActive } from "@/components/ui";
 import { createPart } from "./actions";
 import { PartFields } from "./PartFields";
 import { CategorySettings } from "./CategorySettings";
@@ -216,7 +216,7 @@ export default async function InventoryPage({
               key={v.key}
               href={href({ view: v.key })}
               className={`capitalize rounded-md px-3 py-1.5 font-medium ${
-                view === v.key ? "bg-white shadow-sm" : "text-steel hover:text-ink"
+                view === v.key ? navActive : "text-steel hover:text-ink"
               }`}
             >
               {v.label}

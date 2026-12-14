@@ -10,7 +10,7 @@ import {
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { SectionShell } from "@/components/SectionShell";
 import { ServiceNav } from "@/components/ServiceNav";
-import { btn, btnGhost } from "@/components/ui";
+import { btn, btnGhost, navActive } from "@/components/ui";
 import { BayFilter } from "./BayFilter";
 import { CalendarBoard, calendarHours, calendarRange, calendarViewName } from "./CalendarBoard";
 import { RememberView } from "./RememberView";
@@ -74,7 +74,7 @@ export default async function SchedulePage({
           <div className="flex gap-1 rounded-lg bg-slate-100 p-1 text-sm">
             {(["day", "week", "month"] as const).map((v) => (
               <Link key={v} href={nav(date, v)}
-                className={`rounded-md px-3 py-1.5 font-medium capitalize ${view === v ? "bg-white shadow-sm" : "text-steel hover:text-ink"}`}>
+                className={`rounded-md px-3 py-1.5 font-medium capitalize ${view === v ? navActive : "text-steel hover:text-ink"}`}>
                 {v}
               </Link>
             ))}

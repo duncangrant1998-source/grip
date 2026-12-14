@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { card } from "@/components/ui";
+import { card, navActive } from "@/components/ui";
 
 export type SideNavItem = {
   href: string;
@@ -25,7 +25,7 @@ export function SideNavList({ items }: { items: SideNavItem[] }) {
           href={item.href}
           className={`capitalize flex shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-lg px-3.5 py-2.5 font-medium transition lg:whitespace-normal ${
             item.active
-              ? "bg-shop/10 text-shop"
+              ? navActive
               : "text-steel hover:bg-slate-50 hover:text-ink"
           }`}
         >

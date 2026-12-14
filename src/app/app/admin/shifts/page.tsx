@@ -7,7 +7,7 @@ import {
   startOfMonth, startOfWeek, weekDays,
 } from "@/lib/dates";
 import { ActionForm } from "@/components/ActionForm";
-import { btn, btnGhost, card, input, label } from "@/components/ui";
+import { btn, btnGhost, card, input, label, navActive } from "@/components/ui";
 import { shiftGroups, workingCount } from "@/lib/staff-groups";
 import { addShiftOnDay, addShifts, deleteShift } from "../actions";
 import { ShiftCalendar } from "./ShiftCalendar";
@@ -40,13 +40,13 @@ export default async function ShiftsPage({
     <div className="flex gap-1 rounded-lg bg-slate-100 p-1 text-sm">
       <Link
         href={`/app/admin/shifts?view=week${hoursQs}`}
-        className={`capitalize rounded-md px-3 py-1.5 font-medium ${view === "week" ? "bg-white shadow-sm" : "text-steel hover:text-ink"}`}
+        className={`capitalize rounded-md px-3 py-1.5 font-medium ${view === "week" ? navActive : "text-steel hover:text-ink"}`}
       >
         Week grid
       </Link>
       <Link
         href={`/app/admin/shifts?view=calendar${hoursQs}`}
-        className={`capitalize rounded-md px-3 py-1.5 font-medium ${view === "calendar" ? "bg-white shadow-sm" : "text-steel hover:text-ink"}`}
+        className={`capitalize rounded-md px-3 py-1.5 font-medium ${view === "calendar" ? navActive : "text-steel hover:text-ink"}`}
       >
         Calendar
       </Link>

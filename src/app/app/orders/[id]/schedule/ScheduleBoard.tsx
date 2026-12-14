@@ -9,7 +9,7 @@ import {
 import { bookingEnd, bookingWhen, type BookingEnd } from "@/lib/booking";
 import type { Bay, CalendarItem, ScheduleContext } from "@/lib/schedule-queries";
 import { ActionForm } from "@/components/ActionForm";
-import { btn, btnGhost, card } from "@/components/ui";
+import { btn, btnGhost, card, navActive } from "@/components/ui";
 import { scheduleWorkOrder } from "../../../schedule/actions";
 import { AppointmentFields, type SlotValue } from "../../../schedule/AppointmentFields";
 import { BayFilter } from "../../../schedule/BayFilter";
@@ -129,7 +129,7 @@ export function ScheduleBoard({
               <div className="flex gap-1 rounded-lg bg-slate-100 p-1 text-sm">
                 {(["day", "week", "month"] as const).map((v) => (
                   <Link key={v} href={nav(date, v)} replace scroll={false}
-                    className={`rounded-md px-3 py-1.5 font-medium capitalize ${view === v ? "bg-white shadow-sm" : "text-steel hover:text-ink"}`}>
+                    className={`rounded-md px-3 py-1.5 font-medium capitalize ${view === v ? navActive : "text-steel hover:text-ink"}`}>
                     {v}
                   </Link>
                 ))}

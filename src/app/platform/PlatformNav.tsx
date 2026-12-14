@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { navActive } from "@/components/ui";
 
 const TABS = [
   { href: "/platform", label: "Shops", exact: true },
@@ -21,8 +22,8 @@ export function PlatformNav({ unreadCount }: { unreadCount: number }) {
         const showBadge = t.href === "/platform/notifications" && unreadCount > 0;
         return (
           <Link key={t.href} href={t.href}
-            className={`-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 font-medium ${
-              active ? "border-shop text-ink" : "border-transparent text-steel hover:text-ink"
+            className={`mb-1 flex items-center gap-1.5 rounded-md px-3 py-2 font-medium ${
+              active ? navActive : "text-steel hover:bg-slate-100 hover:text-ink"
             }`}>
             {t.label}
             {showBadge && (
