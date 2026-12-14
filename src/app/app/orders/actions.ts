@@ -73,7 +73,8 @@ export async function addLabour(_prev: ActionState, form: FormData): Promise<Act
   if (!parsed.success) return bad(parsed);
   const l = parsed.data;
 
-  return runAction("workorders.addLabour", async (session) => {
+  let jobId: string | undefined;
+  const result = await runAction("workorders.addLabour", async (session) => {
     if (!(await canSeeOrder(session, l.work_order_id))) {
       throw Object.assign(new Error("Work order not found."), { code: "P0001" });
     }
@@ -87,12 +88,14 @@ export async function addLabour(_prev: ActionState, form: FormData): Promise<Act
       rate = null;
     }
 
-    await inShop(session, (tx) => tx`
+    const [row] = await inShop(session, (tx) => tx<{ id: string }[]>`
       SELECT grip.add_labour_line(${l.work_order_id}, ${l.description}, ${l.hours},
         ${l.actual_hours ?? null}, ${rate}, ${l.mode ?? null}, ${techId}, ${l.taxable},
-        ${l.pricing_tier_id ?? null})`);
+        ${l.pricing_tier_id ?? null}) AS id`);
+    jobId = row.id;
     refresh(l.work_order_id);
   });
+  return { ...result, jobId };
 }
 
 export async function updateLabour(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -159,6 +162,7 @@ export async function addPart(_prev: ActionState, form: FormData): Promise<Actio
     qty: z.coerce.number().int("Whole numbers only.").min(1, "Quantity must be at least 1.").max(9999),
     allow_backorder: checked,
     pricing_tier_id: optUuid,
+    labour_line_id: optUuid,
   }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return bad(parsed);
   const p = parsed.data;
@@ -167,10 +171,14 @@ export async function addPart(_prev: ActionState, form: FormData): Promise<Actio
     if (!(await canSeeOrder(session, p.work_order_id))) {
       throw Object.assign(new Error("Work order not found."), { code: "P0001" });
     }
-    await inShop(session, (tx) => tx`
-      SELECT grip.add_part_to_work_order(${p.work_order_id}, ${p.part_id}, ${p.qty},
-                                         ${session.userId}, ${p.allow_backorder}, ${null},
-                                         ${p.pricing_tier_id ?? null})`);
+    await inShop(session, async (tx) => {
+      // Read by the trigger that puts the new line on its job (migration 0036).
+      await tx`SELECT set_config('grip.job_id', ${p.labour_line_id ?? ""}, true)`;
+      await tx`
+        SELECT grip.add_part_to_work_order(${p.work_order_id}, ${p.part_id}, ${p.qty},
+                                           ${session.userId}, ${p.allow_backorder}, ${null},
+                                           ${p.pricing_tier_id ?? null})`;
+    });
     refresh(p.work_order_id);
   });
 }
@@ -191,6 +199,23 @@ export async function setPartLineQty(_prev: ActionState, form: FormData): Promis
     }
     await inShop(session, (tx) =>
       setWorkOrderPartQty(tx, session.userId, p.work_order_id, p.line_id, p.qty));
+    refresh(p.work_order_id);
+  });
+}
+
+/** Moves a part line to another job on the same order, or off every job. */
+export async function setPartLineJob(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({ work_order_id: uuid, line_id: uuid, labour_line_id: optUuid })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const p = parsed.data;
+
+  return runAction("workorders.addPart", async (session) => {
+    if (!(await canSeeOrder(session, p.work_order_id))) {
+      throw Object.assign(new Error("Work order not found."), { code: "P0001" });
+    }
+    await inShop(session, (tx) => tx`
+      SELECT grip.set_part_line_job(${p.line_id}, ${p.labour_line_id ?? null})`);
     refresh(p.work_order_id);
   });
 }
@@ -404,6 +429,7 @@ export async function addShortcutParts(_prev: ActionState, form: FormData): Prom
   const parsed = z.object({
     work_order_id: uuid,
     code: z.string().trim().min(1).max(12),
+    labour_line_id: optUuid,
   }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return bad(parsed);
   const s = parsed.data;
@@ -413,8 +439,10 @@ export async function addShortcutParts(_prev: ActionState, form: FormData): Prom
     if (!(await canSeeOrder(session, s.work_order_id))) {
       throw Object.assign(new Error("Work order not found."), { code: "P0001" });
     }
-    await inShop(session, (tx) => tx`
-      SELECT grip.apply_service_shortcut(${s.work_order_id}, ${s.code}, ${null}, ${false}, ${true})`);
+    await inShop(session, async (tx) => {
+      await tx`SELECT set_config('grip.job_id', ${s.labour_line_id ?? ""}, true)`;
+      await tx`SELECT grip.apply_service_shortcut(${s.work_order_id}, ${s.code}, ${null}, ${false}, ${true})`;
+    });
     refresh(s.work_order_id);
   });
 }

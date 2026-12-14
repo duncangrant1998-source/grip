@@ -4,7 +4,11 @@ import { requireSession } from "./auth";
 import { can, type Action } from "./permissions";
 import type { Session } from "./session";
 
-export type ActionState = { ok?: boolean; error?: string; nonce?: number };
+export type ActionState = {
+  ok?: boolean; error?: string; nonce?: number;
+  /** The job a new labour line created, so its parts can be put on it. */
+  jobId?: string;
+};
 
 /**
  * Wraps a server action body: session, permission check, and error handling in
