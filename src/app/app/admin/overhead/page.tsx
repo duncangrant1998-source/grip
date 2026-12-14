@@ -1,7 +1,8 @@
 import { requireDepartment } from "@/lib/auth";
-import { getReport, listBusinessExpenses } from "@/lib/admin-queries";
+import { getReport, listBusinessExpenses, monthPay } from "@/lib/admin-queries";
 import { getScheduleContext } from "@/lib/schedule-queries";
 import { addDays, startOfMonth } from "@/lib/dates";
+import Link from "next/link";
 import { ActionForm } from "@/components/ActionForm";
 import { btn, btnGhost, card, input, label } from "@/components/ui";
 import { money } from "@/lib/format";
@@ -25,35 +26,44 @@ export default async function OverheadPage() {
   const session = await requireDepartment("admin");
   const ctx = await getScheduleContext(session);
   const monthStart = startOfMonth(ctx.today);
-  const [expenses, report] = await Promise.all([
+  const [expenses, report, pay] = await Promise.all([
     listBusinessExpenses(session),
     getReport(session, monthStart, addDays(ctx.today, 1), "month"),
+    monthPay(session),
   ]);
 
   const monthlyOverhead = expenses
     .filter((e) => e.is_active)
     .reduce((sum, e) => sum + monthly(e.amount, e.frequency), 0);
   const projectedRevenue = Number(report.projection?.projected_month ?? 0);
-  const margin = projectedRevenue - monthlyOverhead;
+  const projectedPay = Number(pay.projected);
+  const margin = projectedRevenue - monthlyOverhead - projectedPay;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Business overhead</h1>
         <p className="text-sm text-steel">
-          What it costs to run the shop each month — rent, utilities, insurance, disposal fees, pay,
-          anything else — set against what&apos;s projected to come in, to help with pricing and tax
+          What it costs to run the shop each month — rent, utilities, insurance, disposal fees,
+          anything else, plus staff pay — set against what&apos;s projected to come in, to help with pricing and tax
           decisions.
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className={`${card} p-5`}>
           <div className="text-xs font-medium uppercase tracking-wide text-steel">Monthly overhead</div>
           <div className="mt-1 text-2xl font-bold tabular-nums">{money(monthlyOverhead)}</div>
         </div>
         <div className={`${card} p-5`}>
-          <div className="text-xs font-medium uppercase tracking-wide text-steel">This month, projected</div>
+          <div className="text-xs font-medium uppercase tracking-wide text-steel">Staff pay this month, projected</div>
+          <div className="mt-1 text-2xl font-bold tabular-nums">{money(projectedPay)}</div>
+          <p className="mt-1 text-xs text-steel">
+            {money(pay.to_date)} so far. Wages only. <Link href="/app/admin/pay" className="underline">Pay</Link>
+          </p>
+        </div>
+        <div className={`${card} p-5`}>
+          <div className="text-xs font-medium uppercase tracking-wide text-steel">Revenue this month, projected</div>
           <div className="mt-1 text-2xl font-bold tabular-nums">{money(projectedRevenue)}</div>
         </div>
         <div className={`${card} p-5`}>
@@ -68,7 +78,8 @@ export default async function OverheadPage() {
         <h2 className="mb-1 font-semibold">Costs</h2>
         <p className="mb-4 text-xs text-steel">
           Common ones to start with: rent, electricity, water, oil / tire / environmental disposal fees,
-          insurance, employee pay. Add anything else that applies to your shop.
+          insurance. Staff wages are counted automatically, so don&apos;t add them here. Vacation pay, CPP,
+          EI and WSIB aren&apos;t calculated yet, so you can enter those.
         </p>
 
         <div className="space-y-3">

@@ -6,6 +6,7 @@ import { SideNavList } from "@/components/SideNavList";
 const TABS = [
   { href: "/app/admin", label: "Overview", exact: true },
   { href: "/app/admin/staff", label: "Staff" },
+  { href: "/app/admin/pay", label: "Pay" },
   { href: "/app/admin/shifts", label: "Shifts" },
   { href: "/app/admin/timesheets", label: "Timesheets" },
   { href: "/app/admin/timeoff", label: "Time off" },

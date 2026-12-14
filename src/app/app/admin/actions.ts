@@ -371,3 +371,34 @@ export async function updateBusinessExpense(_prev: ActionState, form: FormData):
     revalidatePath("/app/admin/overhead");
   });
 }
+
+// --- pay ------------------------------------------------------------------------------
+
+export async function setPay(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({
+    id: uuid,
+    pay_type: z.enum(["hourly", "straight_time", "salary"]),
+    hourly_rate: money("an hourly rate"),
+    annual_salary: z.coerce.number({ invalid_type_error: "Enter a yearly salary." })
+      .min(0, "Can't be negative.").max(10_000_000),
+    effective_from: z.string().refine(isDateString, "Choose the date this starts."),
+  }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const p = parsed.data;
+
+  return runAction("staff.manage", async (session) => {
+    await inShop(session, async (tx) => {
+      // Read by the pay-history trigger.
+      await tx`SELECT set_config('grip.pay_from', ${p.effective_from}, true)`;
+      await tx`
+        UPDATE grip.employees SET pay_type = ${p.pay_type}, hourly_rate = ${p.hourly_rate},
+          annual_salary = ${p.annual_salary}
+        WHERE id = ${p.id}`;
+      await tx`SELECT grip.log_audit('staff.pay_changed', 'employee', ${p.id},
+        ${tx.json({ pay_type: p.pay_type, from: p.effective_from })})`;
+    });
+    revalidatePath("/app/admin/pay");
+    revalidatePath("/app/admin/overhead");
+    revalidatePath(`/app/admin/staff/${p.id}`);
+  });
+}

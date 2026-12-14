@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireDepartment } from "@/lib/auth";
-import { listEntries, listFlatRateLines, listJobTime, listStaff, shiftMinutesByPerson, whoIsOnClock, staffGroupIndex } from "@/lib/admin-queries";
+import { listEntries, listFlatRateLines, listJobTime, listStaff, payTotals, shiftMinutesByPerson, whoIsOnClock, staffGroupIndex } from "@/lib/admin-queries";
 import { getScheduleContext } from "@/lib/schedule-queries";
 import { addDays, formatDuration, formatShort, isDateString, startOfWeek } from "@/lib/dates";
 import { money } from "@/lib/format";
@@ -265,21 +265,21 @@ export default async function TimesheetsPage({
     );
   }
 
-  const [entries, staff, onClock] = await Promise.all([
+  const [entries, staff, onClock, paid] = await Promise.all([
     listEntries(session, from, to, who),
     listStaff(session),
     whoIsOnClock(session),
+    payTotals(session, from, to),
   ]);
 
   // Totals per person. Open entries are shown but not counted until closed.
   const totals = new Map<string, { name: string; minutes: number; cost: number; open: boolean }>();
   for (const e of entries) {
-    const rate = Number(staff.find((s) => s.id === e.employee_id)?.hourly_rate ?? 0);
     const t = totals.get(e.employee_id) ?? { name: e.full_name, minutes: 0, cost: 0, open: false };
     if (e.minutes != null) {
       t.minutes += e.minutes;
-      t.cost += (e.minutes / 60) * rate;
     } else t.open = true;
+    t.cost = Number(paid.find((p) => p.employee_id === e.employee_id)?.pay ?? 0);
     totals.set(e.employee_id, t);
   }
   const grand = [...totals.values()].reduce((a, t) => ({ m: a.m + t.minutes, c: a.c + t.cost }), { m: 0, c: 0 });
@@ -325,7 +325,14 @@ export default async function TimesheetsPage({
                   {t.name}{t.open && <span className="ml-2 text-xs font-normal text-emerald-700">on the clock</span>}
                 </td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{(t.minutes / 60).toFixed(2)}</td>
-                <td className="px-5 py-2.5 text-right tabular-nums">{money(t.cost)}</td>
+                <td className="px-5 py-2.5 text-right tabular-nums">{money(t.cost)}
+                  {(() => {
+                    const type = staff.find((s) => s.id === id)?.pay_type;
+                    return type && type !== "hourly"
+                      ? <div className="text-xs text-steel">{type === "salary" ? "Salary" : "Straight Time"}</div>
+                      : null;
+                  })()}
+                </td>
               </tr>
             )}
           </GroupedBodies>

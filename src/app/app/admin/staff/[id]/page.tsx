@@ -60,7 +60,10 @@ export default async function StaffMemberPage({ params }: { params: Promise<{ id
             <dt className="text-steel">Personal email</dt><dd>{s.personal_email ?? "—"}</dd>
             <dt className="text-steel">Address</dt><dd>{s.address ?? "—"}</dd>
             <dt className="text-steel">Employment</dt><dd className="capitalize">{s.employment_type.replace("_", " ")}</dd>
-            <dt className="text-steel">Pay per hour</dt><dd>{money(s.hourly_rate)}</dd>
+            <dt className="text-steel">Pay type</dt>
+            <dd>{s.pay_type === "salary" ? "Salary" : s.pay_type === "straight_time" ? "Straight Time" : "Hourly"}</dd>
+            <dt className="text-steel">{s.pay_type === "salary" ? "Salary per year" : "Pay per hour"}</dt>
+            <dd>{money(s.pay_type === "salary" ? s.annual_salary : s.hourly_rate)}</dd>
             <dt className="text-steel">Was a technician</dt><dd>{s.is_technician ? "Yes" : "No"}</dd>
             <dt className="text-steel">Roles at Grip</dt>
             <dd>

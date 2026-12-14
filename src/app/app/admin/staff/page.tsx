@@ -54,7 +54,7 @@ export default async function StaffPage({
               {heading("name", "Name")}
               {heading("roles", "Roles")}
               {heading("signin", "Sign-in")}
-              {heading("pay", "Pay / hr", "px-3 py-3 text-right")}
+              {heading("pay", "Pay", "px-3 py-3 text-right")}
               {heading("status", "Status")}
               <th className="px-4 py-3" />
             </tr>
@@ -97,7 +97,11 @@ export default async function StaffPage({
                       <span className="text-xs">no login</span>
                     )}
                   </td>
-                  <td className="px-3 py-3 text-right tabular-nums">{money(s.hourly_rate)}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{s.pay_type === "salary" ? `${money(s.annual_salary)} / yr` : money(s.hourly_rate)}
+                    {s.pay_type !== "hourly" && (
+                      <div className="text-xs text-steel">{s.pay_type === "salary" ? "Salary" : "Straight Time"}</div>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-xs">
                     {!s.is_active ? <span className="text-steel">inactive</span>
                       : s.on_clock ? <span className="font-medium text-emerald-700">on the clock</span>
