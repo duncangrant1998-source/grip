@@ -14,6 +14,7 @@ export type PayType = "hourly" | "straight_time" | "salary";
 export type StaffRow = {
   id: string; full_name: string; job_title: string | null; hourly_rate: string;
   pay_type: PayType; annual_salary: string;
+  hire_date: string | null; overtime_exempt: boolean;
   employment_type: string; is_active: boolean; is_technician: boolean;
   user_id: string | null; email: string | null; role: Role | null; login_active: boolean | null;
   on_clock: boolean; extra_roles: Role[]; is_shop_owner: boolean;
@@ -23,6 +24,7 @@ export type StaffRow = {
 export function listStaff(session: Session) {
   return inShop(session, (tx) => tx<StaffRow[]>`
     SELECT e.id, e.full_name, e.job_title, e.hourly_rate, e.pay_type, e.annual_salary, e.employment_type, e.is_active,
+           e.hire_date::text AS hire_date, e.overtime_exempt,
            e.is_technician, e.user_id, u.email, u.role, u.is_active AS login_active,
            coalesce(u.extra_roles, '{}') AS extra_roles, coalesce(u.is_shop_owner, false) AS is_shop_owner,
            EXISTS (SELECT 1 FROM grip.time_entries t

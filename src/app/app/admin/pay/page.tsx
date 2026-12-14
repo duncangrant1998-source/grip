@@ -59,8 +59,8 @@ export default async function PayPage({
         <p className="text-sm text-steel">
           <strong>Hourly</strong> pays clocked shift hours. <strong>Straight Time</strong> pays the hours on each
           completed service assigned to the person. <strong>Salary</strong> is a yearly figure, one twelfth per
-          month. These are wages; see <Link href="/app/admin/payroll" className="underline">Payroll costs</Link> for
-          what the shop pays on top.
+          month. Overtime, holiday pay and minimum wage follow the pay rules in{" "}
+          <Link href="/app/admin/payroll" className="underline">Payroll costs</Link>, along with what the shop pays on top.
         </p>
       </div>
 

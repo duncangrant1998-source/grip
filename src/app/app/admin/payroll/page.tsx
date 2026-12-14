@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireDepartment } from "@/lib/auth";
-import { monthPayroll, payrollCharges } from "@/lib/payroll-queries";
+import { monthPayroll, payrollCharges, payRules } from "@/lib/payroll-queries";
 import { listStaff } from "@/lib/admin-queries";
 import { groupStaff } from "@/lib/staff-groups";
 import { getScheduleContext } from "@/lib/schedule-queries";
@@ -8,8 +8,9 @@ import { ActionForm } from "@/components/ActionForm";
 import { PagedTable } from "@/components/PagedTable";
 import { btn, btnDanger, btnGhost, card, input, label } from "@/components/ui";
 import { money } from "@/lib/format";
-import { fillChargeYear, removeCharge, saveCharge, savePersonRates, setPay } from "../actions";
+import { fillChargeYear, removeCharge, saveCharge, saveEmployment, savePersonRates, setPay } from "../actions";
 import { PayFields } from "../pay/PayFields";
+import { PayRules } from "./PayRules";
 
 export const dynamic = "force-dynamic";
 
@@ -21,11 +22,13 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
   const asked = Number(sp.year);
   const year = Number.isInteger(asked) && asked >= 2000 && asked <= 2100 ? asked : thisYear;
 
-  const [{ years, source, rows, own: ownRates }, cost, staff] = await Promise.all([
+  const [{ years, source, rows, own: ownRates }, cost, staff, standards] = await Promise.all([
     payrollCharges(session, year),
     monthPayroll(session, today),
     listStaff(session),
+    payRules(session, year),
   ]);
+  const minimum = standards.wages.filter((w) => w.effective_from <= today).at(-1)?.hourly ?? 0;
   const own = source === year;
   const desc = sp.dir === "desc";
   const costOf = new Map(cost.rows.map((r) => [r.employee_id, r]));
@@ -54,6 +57,14 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
               </div>
             ),
           )}
+          {([["overtime", "overtime"], ["holiday", "public holiday pay"], ["holiday_premium", "holiday premium"], ["minimum_wage", "minimum wage top-up"]] as const)
+            .filter(([kind]) => cost.extras[kind])
+            .map(([kind, text]) => (
+              <div key={kind} className="flex justify-between text-xs">
+                <dt className="pl-3 text-steel">Wages include {text}</dt>
+                <dd className="tabular-nums">{money(cost.extras[kind])}</dd>
+              </div>
+            ))}
           <div className="flex justify-between border-t border-slate-200 pt-2 font-semibold">
             <dt>Total staff cost</dt><dd className="tabular-nums">{money(cost.total)}</dd>
           </div>
@@ -102,6 +113,32 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
                         </div>
                         <button className={`${btnGhost} col-span-2 sm:col-span-2`}>Save Pay</button>
                       </ActionForm>
+                      {s.pay_type === "hourly" && Number(s.hourly_rate) < minimum && (
+                        <p className="text-sm text-amber-900">This rate is below the minimum wage of {money(minimum)}.</p>
+                      )}
+
+                      <ActionForm
+                        key={`${s.hire_date}-${s.overtime_exempt}`}
+                        action={saveEmployment} keepAfterSuccess
+                        className="grid grid-cols-2 gap-3 sm:grid-cols-12 sm:items-end"
+                      >
+                        <input type="hidden" name="id" value={s.id} />
+                        <div className="sm:col-span-3">
+                          <label className={label}>Hired on</label>
+                          <input type="date" name="hire_date" defaultValue={s.hire_date ?? ""} className={`${input} w-full`} />
+                        </div>
+                        <label className="flex items-center gap-2 pb-2 text-sm sm:col-span-4">
+                          <input type="checkbox" name="overtime_exempt" value="on" defaultChecked={s.overtime_exempt} />
+                          No overtime (manager or supervisor)
+                        </label>
+                        <button className={`${btnGhost} col-span-2 sm:col-span-2`}>Save Details</button>
+                      </ActionForm>
+
+                      {mine?.longService !== undefined && (
+                        <p className="text-sm text-steel">
+                          Vacation pay is charged at {mine.longService}% for length of service.
+                        </p>
+                      )}
 
                       {current && (
                         <p className="text-sm">
@@ -284,6 +321,8 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
           </ActionForm>
         )}
       </section>
+
+      <PayRules year={year} data={standards} />
     </div>
   );
 }

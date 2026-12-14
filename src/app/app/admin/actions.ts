@@ -475,6 +475,7 @@ export async function fillChargeYear(_prev: ActionState, form: FormData): Promis
     await inShop(session, async (tx) => {
       if (source === "ontario") {
         await tx`SELECT grip.load_ontario_payroll_charges(${session.tenantId})`;
+        await tx`SELECT grip.load_ontario_pay_rules(${session.tenantId})`;
       } else {
         await tx`
           INSERT INTO grip.payroll_charges
@@ -548,5 +549,127 @@ export async function savePersonRates(_prev: ActionState, form: FormData): Promi
     });
     revalidatePath("/app/admin/payroll");
     revalidatePath("/app/admin/overhead");
+  });
+}
+
+// --- employment standards -------------------------------------------------------------
+
+/** Every screen that shows what staff cost. */
+function revalidatePay() {
+  for (const path of ["payroll", "pay", "overhead", "timesheets", "staff"]) revalidatePath(`/app/admin/${path}`);
+  revalidatePath("/app/reports");
+}
+
+const blankable = (schema: z.ZodTypeAny) => z.preprocess((v) => (v === "" ? null : v), schema.nullable());
+const multiplier = z.coerce.number({ invalid_type_error: "Enter a multiplier." })
+  .min(1, "A multiplier can't be under 1.").max(5);
+
+export async function savePayRules(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({
+    overtime_after: blankable(z.coerce.number({ invalid_type_error: "Enter the weekly hours." }).positive().max(168)),
+    overtime_multiplier: multiplier,
+    holiday_pay: checked,
+    holiday_multiplier: multiplier,
+    long_service_years: blankable(z.coerce.number({ invalid_type_error: "Enter the years." }).int().min(1).max(60)),
+    long_service_pct: z.coerce.number({ invalid_type_error: "Enter a percentage." }).min(0).max(100),
+  }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const r = parsed.data as {
+    overtime_after: number | null; overtime_multiplier: number; holiday_pay: boolean;
+    holiday_multiplier: number; long_service_years: number | null; long_service_pct: number;
+  };
+  return runAction("staff.manage", async (session) => {
+    await inShop(session, async (tx) => {
+      await tx`
+        INSERT INTO grip.pay_rules
+          (tenant_id, overtime_after, overtime_multiplier, holiday_pay, holiday_multiplier,
+           long_service_years, long_service_pct)
+        VALUES (${session.tenantId}, ${r.overtime_after}, ${r.overtime_multiplier}, ${r.holiday_pay},
+                ${r.holiday_multiplier}, ${r.long_service_years}, ${r.long_service_pct})
+        ON CONFLICT (tenant_id) DO UPDATE SET
+          overtime_after = EXCLUDED.overtime_after, overtime_multiplier = EXCLUDED.overtime_multiplier,
+          holiday_pay = EXCLUDED.holiday_pay, holiday_multiplier = EXCLUDED.holiday_multiplier,
+          long_service_years = EXCLUDED.long_service_years, long_service_pct = EXCLUDED.long_service_pct`;
+      await tx`SELECT grip.log_audit('payroll.rules_saved', 'tenant', ${session.tenantId}, ${tx.json(r)})`;
+    });
+    revalidatePay();
+  });
+}
+
+const day = z.string().refine(isDateString, "Choose a date.");
+
+export async function saveMinimumWage(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({ effective_from: day, hourly: money("a minimum wage") })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const w = parsed.data;
+  return runAction("staff.manage", async (session) => {
+    await inShop(session, async (tx) => {
+      await tx`
+        INSERT INTO grip.minimum_wages (tenant_id, effective_from, hourly)
+        VALUES (${session.tenantId}, ${w.effective_from}, ${w.hourly})
+        ON CONFLICT (tenant_id, effective_from) DO UPDATE SET hourly = EXCLUDED.hourly`;
+      await tx`SELECT grip.log_audit('payroll.minimum_wage_saved', 'tenant', ${session.tenantId}, ${tx.json(w)})`;
+    });
+    revalidatePay();
+  });
+}
+
+export async function removeMinimumWage(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const d = day.safeParse(form.get("effective_from"));
+  if (!d.success) return { error: "Check the form and try again." };
+  return runAction("staff.manage", async (session) => {
+    await inShop(session, async (tx) => {
+      await tx`DELETE FROM grip.minimum_wages
+               WHERE tenant_id = ${session.tenantId} AND effective_from = ${d.data}`;
+      await tx`SELECT grip.log_audit('payroll.minimum_wage_removed', 'tenant', ${session.tenantId}, ${tx.json({ from: d.data })})`;
+    });
+    revalidatePay();
+  });
+}
+
+export async function saveHoliday(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({ holiday_date: day, name: z.string().trim().min(1, "Enter a name.").max(60) })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const h = parsed.data;
+  return runAction("staff.manage", async (session) => {
+    await inShop(session, async (tx) => {
+      await tx`
+        INSERT INTO grip.public_holidays (tenant_id, holiday_date, name)
+        VALUES (${session.tenantId}, ${h.holiday_date}, ${h.name})
+        ON CONFLICT (tenant_id, holiday_date) DO UPDATE SET name = EXCLUDED.name`;
+      await tx`SELECT grip.log_audit('payroll.holiday_saved', 'tenant', ${session.tenantId}, ${tx.json(h)})`;
+    });
+    revalidatePay();
+  });
+}
+
+export async function removeHoliday(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const d = day.safeParse(form.get("holiday_date"));
+  if (!d.success) return { error: "Check the form and try again." };
+  return runAction("staff.manage", async (session) => {
+    await inShop(session, async (tx) => {
+      await tx`DELETE FROM grip.public_holidays
+               WHERE tenant_id = ${session.tenantId} AND holiday_date = ${d.data}`;
+      await tx`SELECT grip.log_audit('payroll.holiday_removed', 'tenant', ${session.tenantId}, ${tx.json({ date: d.data })})`;
+    });
+    revalidatePay();
+  });
+}
+
+/** Start date (for long-service vacation pay) and whether overtime applies. */
+export async function saveEmployment(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({ id: uuid, hire_date: blankable(day), overtime_exempt: checked })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const e = parsed.data as { id: string; hire_date: string | null; overtime_exempt: boolean };
+  return runAction("staff.manage", async (session) => {
+    await inShop(session, async (tx) => {
+      await tx`UPDATE grip.employees SET hire_date = ${e.hire_date}, overtime_exempt = ${e.overtime_exempt}
+               WHERE id = ${e.id}`;
+      await tx`SELECT grip.log_audit('staff.employment_saved', 'employee', ${e.id}, ${tx.json(e)})`;
+    });
+    revalidatePay();
   });
 }
