@@ -31,7 +31,7 @@ function Pager({
 }) {
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);
-  const num = "min-w-8 rounded-md border px-2 py-1.5 text-xs font-medium tabular-nums";
+  const num = "min-w-10 rounded-md border px-2 py-2 text-sm font-semibold tabular-nums";
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 text-sm" role="navigation" aria-label={label}>

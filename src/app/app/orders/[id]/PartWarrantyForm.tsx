@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ActionForm } from "@/components/ActionForm";
-import { btnGhost, btnDanger, input } from "@/components/ui";
+import { btn, btnGhost, btnDanger, input } from "@/components/ui";
 import { setPartLineWarranty } from "../actions";
 
 /**
@@ -29,14 +29,14 @@ export function PartWarrantyForm({
         <input type="hidden" name="work_order_id" value={orderId} />
         <input type="hidden" name="line_id" value={lineId} />
         {/* warranty omitted => false */}
-        <button className={`${btnDanger} px-2 py-0.5 text-[11px]`}>Remove warranty</button>
+        <button className={btnDanger}>Remove warranty</button>
       </ActionForm>
     );
   }
 
   if (!open) {
     return (
-      <button type="button" className={`${btnGhost} mt-1 px-2 py-0.5 text-[11px]`} onClick={() => setOpen(true)}>
+      <button type="button" className={`${btnGhost} mt-1`} onClick={() => setOpen(true)}>
         Mark as warranty
       </button>
     );
@@ -52,10 +52,10 @@ export function PartWarrantyForm({
         {techs.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}
       </select>
       <input name="note" placeholder="Note (optional)" maxLength={500} className={`${input} w-32 px-1.5 py-0.5 text-xs`} />
-      <button className="rounded-md bg-emerald-600 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-emerald-700">
+      <button className={`${btn} !border-emerald-600 !bg-emerald-600 hover:!bg-emerald-700`}>
         Confirm
       </button>
-      <button type="button" className={`${btnGhost} px-2 py-0.5 text-[11px]`} onClick={() => setOpen(false)}>
+      <button type="button" className={btnGhost} onClick={() => setOpen(false)}>
         Cancel
       </button>
     </ActionForm>

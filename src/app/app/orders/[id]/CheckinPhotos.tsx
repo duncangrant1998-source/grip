@@ -98,7 +98,7 @@ export function CheckinPhotos({
               required
               className={`${input} h-10 w-full file:mr-3 file:cursor-pointer file:rounded file:border-0 file:bg-slate-100 file:px-3 file:py-1 file:text-xs file:font-medium file:text-ink hover:file:bg-slate-200`} />
           </div>
-          <button className={`${btn} h-10 w-full`}>Add Photo</button>
+          <button className={`${btn} w-full`}>Add Photo</button>
         </ActionForm>
       )}
     </section>

@@ -64,7 +64,7 @@ export default async function PlatformAddonsPage() {
                     <ActionForm action={setAddonStatus} className="inline">
                       <input type="hidden" name="tenant_id" value={r.tenant_id} />
                       <input type="hidden" name="status" value="active" />
-                      <button className={`${btn} px-3 py-1.5 text-xs`}>Turn on</button>
+                      <button className={btn}>Turn on</button>
                     </ActionForm>
                   )}
                   {r.status === "active" && (

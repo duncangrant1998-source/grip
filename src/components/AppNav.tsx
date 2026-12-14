@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { isNavActive } from "@/lib/nav";
-import { navActive } from "@/components/ui";
+import { btnGhost, navActive } from "@/components/ui";
 
 export type AppNavLink = {
   href: string;
@@ -62,7 +62,7 @@ export function AppNav({
             <div className="text-xs text-steel">{roleLabel}</div>
           </Link>
           <form action={logoutAction}>
-            <button className="capitalize rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium hover:bg-slate-50">
+            <button className={btnGhost}>
               Sign out
             </button>
           </form>
@@ -108,7 +108,7 @@ export function AppNav({
               <div className="text-xs text-steel">{roleLabel}</div>
             </Link>
             <form action={logoutAction}>
-              <button className="capitalize rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium hover:bg-slate-50">
+              <button className={btnGhost}>
                 Sign out
               </button>
             </form>

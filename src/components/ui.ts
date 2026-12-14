@@ -3,14 +3,14 @@
 export const input =
   "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-shop focus:ring-2 focus:ring-shop/20 disabled:opacity-60";
 
-export const btn =
-  "capitalize rounded-md bg-ink px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-black disabled:opacity-60";
+/** Every button is one size. The variants below differ only in colour. */
+const btnSize = "capitalize rounded-md border px-3.5 py-2 text-sm font-semibold transition disabled:opacity-60";
 
-export const btnGhost =
-  "capitalize rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-slate-50 disabled:opacity-60";
+export const btn = `${btnSize} border-ink bg-ink text-white hover:bg-black`;
 
-export const btnDanger =
-  "capitalize rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-60";
+export const btnGhost = `${btnSize} border-slate-300 bg-white hover:bg-slate-50`;
+
+export const btnDanger = `${btnSize} border-red-200 bg-white text-red-700 hover:bg-red-50`;
 
 export const card = "rounded-xl border border-slate-200 bg-white shadow-sm";
 

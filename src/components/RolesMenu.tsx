@@ -1,3 +1,4 @@
+import { btn, btnGhost } from "@/components/ui";
 import { ActionForm } from "@/components/ActionForm";
 import { ALL_ROLES, ROLE_LABELS, type Role } from "@/lib/permissions";
 import { updateAccess } from "@/app/app/admin/actions";
@@ -37,7 +38,7 @@ export function RolesMenu({
 
   return (
     <details className="relative inline-block text-left">
-      <summary className="no-marker flex w-fit cursor-pointer select-none items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium hover:bg-slate-50">
+      <summary className={`${btnGhost} no-marker flex w-fit cursor-pointer select-none items-center gap-1`}>
         Roles <span aria-hidden>▾</span>
       </summary>
       <div className="absolute left-0 z-20 mt-1 w-60 rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
@@ -54,7 +55,7 @@ export function RolesMenu({
               </label>
             ))}
           </div>
-          <button className="w-full rounded-md bg-ink px-2 py-1.5 text-xs font-semibold text-white hover:bg-black">
+          <button className={`${btn} w-full`}>
             Save
           </button>
         </ActionForm>

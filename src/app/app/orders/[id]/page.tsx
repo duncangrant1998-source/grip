@@ -45,7 +45,7 @@ const CUSTOM_PRICE = "__custom";
 const LOOSE = "none";
 
 /** One size for every box in the header's action row. */
-const actionBox = "h-10 w-44 !text-sm";
+const actionBox = "w-44";
 
 const NEXT_STEP: Record<string, { to: WorkOrderStatus; label: string } | undefined> = {
   quote: { to: "approved", label: "Approve Quote" },

@@ -92,7 +92,7 @@ export function ScheduleBoard({
             <span className="font-medium text-ink">{order.customer}</span> · {order.vehicle}
           </p>
         </div>
-        <button type="submit" form="schedule-form" className={`${btn} h-11 px-6`}>Save Appointment</button>
+        <button type="submit" form="schedule-form" className={btn}>Save Appointment</button>
       </div>
 
       <p role="status" className={`rounded-md px-4 py-3 text-sm ${

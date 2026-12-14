@@ -115,7 +115,7 @@ async function ClockTab({ me, ctx, session }: { me: Me; ctx: Ctx; session: S }) 
               <div className="text-sm text-steel">since {open.since_time}</div>
             </div>
             <ActionForm action={clockOut}>
-              <button className={`${btnDanger} px-5 py-3 text-base`}>Clock out of shift</button>
+              <button className={btnDanger}>Clock out of shift</button>
             </ActionForm>
           </div>
         ) : (
@@ -126,7 +126,7 @@ async function ClockTab({ me, ctx, session }: { me: Me; ctx: Ctx; session: S }) 
               <div className="text-xs text-steel">Clock in for your day first; you can log time on jobs once you&apos;re on shift.</div>
             </div>
             <ActionForm action={clockIn}>
-              <button className={`${btn} px-6 py-3 text-base`}>Clock in to shift</button>
+              <button className={btn}>Clock in to shift</button>
             </ActionForm>
           </div>
         )}
