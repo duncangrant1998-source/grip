@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { btnGhost, card } from "@/components/ui";
+import { nextSort, sortedOrder, type Sort, type SortValues } from "@/lib/sort";
+
+export type { SortValue, SortValues } from "@/lib/sort";
 
 export const PAGE_SIZES = [25, 50, 100] as const;
 const STORAGE_KEY = "grip.listPageSize";
@@ -83,26 +86,88 @@ function Pager({
   );
 }
 
+export type Column = {
+  /** Key into each row's sort values. */
+  key: string;
+  /** Heading text. Leave out for an actions column, which can't be sorted. */
+  label?: string;
+  /** Richer heading content to show in place of `label` (which then only names the sort for assistive tech). */
+  labelNode?: React.ReactNode;
+  /** Pass "right" to right-align the heading (use for number, money and date columns). */
+  align?: string;
+  /** Padding classes for the heading cell; defaults to "px-4 py-3". */
+  className?: string;
+  /** Set false for a column that has no sensible order. */
+  sortable?: boolean;
+  /** Replaces the heading entirely (e.g. a select-all checkbox). Never sortable. */
+  header?: React.ReactNode;
+};
+
+function SortHeading({
+  col, sort, onSort,
+}: { col: Column; sort: Sort; onSort: (key: string) => void }) {
+  const base = `${col.className ?? "px-4 py-3"}${col.align === "right" ? " text-right" : ""}`;
+  if (col.header !== undefined) return <th className={base}>{col.header}</th>;
+  if (!col.label) return <th className={base} />;
+  if (col.sortable === false) return <th className={base}>{col.label}</th>;
+
+  const active = sort?.key === col.key;
+  const ariaSort = active ? (sort!.dir === "asc" ? "ascending" : "descending") : "none";
+  return (
+    <th className={base} aria-sort={ariaSort}>
+      <button
+        type="button" onClick={() => onSort(col.key)}
+        title={`Sort by ${col.label}`} aria-label={`Sort by ${col.label}`}
+        className={`inline-flex items-center gap-1 uppercase tracking-wide hover:text-ink ${active ? "text-ink" : ""}`}
+      >
+        {col.labelNode ?? col.label}
+        <span aria-hidden className={`text-[10px] leading-none ${active ? "" : "opacity-35"}`}>
+          {active ? (sort!.dir === "asc" ? "▲" : "▼") : "↕"}
+        </span>
+      </button>
+    </th>
+  );
+}
+
 /**
- * The shop's standard list table: shows `rows` 25, 50 or 100 at a time, with the
- * same page controls above and below. Rows are passed in already built (they may
- * be server-rendered), so each list keeps its own cells. The page size is
- * remembered in this browser; the current page lives in state, so the lists'
- * live refresh doesn't bounce anyone back to page 1.
+ * The shop's standard list table. Every column heading is a button that sorts the
+ * list by that column (click once for ascending, again for descending, a third time
+ * to go back to the list's own order). Rows are passed in already built (they may
+ * be server-rendered), alongside `sortValues`, one object per row holding what each
+ * column sorts by.
+ *
+ * With `paged` (the default) it shows `rows` 25, 50 or 100 at a time, with the same
+ * page controls above and below; sorting applies to the whole list, not just the
+ * visible page. The page size is remembered in this browser; the current page and
+ * sort live in state, so the lists' live refresh doesn't reset either.
  */
 export function PagedTable({
-  head, rows, empty, colSpan, tableClassName = "w-full text-sm", bare = false,
+  head, columns, sortValues, rows, empty, colSpan, tableClassName = "w-full text-sm", bare = false, shaded = !bare, divideClassName = "divide-slate-100",
+  paged = true, groups, footer,
 }: {
-  head: React.ReactNode;
+  /** A hand-built heading row. Prefer `columns`, which makes every heading sortable. */
+  head?: React.ReactNode;
+  columns?: Column[];
+  /** One entry per row, in the same order as `rows`. */
+  sortValues?: SortValues[];
   rows: React.ReactNode[];
   empty: React.ReactNode;
   colSpan: number;
   tableClassName?: string;
   /** Plain table for nesting inside another card: no card frame, no shaded header. */
   bare?: boolean;
+  /** Shade the heading row. On by default unless `bare`. */
+  shaded?: boolean;
+  divideClassName?: string;
+  /** Set false to show every row with no page controls (short lists). */
+  paged?: boolean;
+  /** Optional section label per row; a label row is shown wherever it changes, until a sort is applied. */
+  groups?: (string | null)[];
+  footer?: React.ReactNode;
 }) {
   const [pageSize, setPageSize] = useState<number>(PAGE_SIZES[0]);
   const [page, setPage] = useState(1);
+  const [sort, setSort] = useState<Sort>(null);
   const topRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -112,11 +177,18 @@ export function PagedTable({
     } catch { /* storage unavailable: keep the default */ }
   }, []);
 
+  const order = useMemo(
+    () => sortedOrder(sortValues, rows.length, sort),
+    [sortValues, rows.length, sort],
+  );
+
   const total = rows.length;
-  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const size = paged ? pageSize : Math.max(total, 1);
+  const pages = Math.max(1, Math.ceil(total / size));
   const current = Math.min(page, pages); // the list can shrink under us on refresh
-  const visible = rows.slice((current - 1) * pageSize, current * pageSize);
-  const showPager = total > PAGE_SIZES[0];
+  const start = (current - 1) * size;
+  const visible = order.slice(start, start + size);
+  const showPager = paged && total > PAGE_SIZES[0];
 
   const goTo = (p: number, fromBottom: boolean) => {
     setPage(p);
@@ -129,6 +201,27 @@ export function PagedTable({
     setPage(Math.floor(first / s) + 1);
     try { localStorage.setItem(STORAGE_KEY, String(s)); } catch { /* ignore */ }
   };
+  const changeSort = (key: string) => {
+    setSort((prev) => nextSort(prev, key));
+    setPage(1);
+  };
+
+  const showGroups = !!groups && !sort;
+  const body: React.ReactNode[] = [];
+  visible.forEach((idx, n) => {
+    if (showGroups) {
+      const g = groups![idx];
+      const prev = n === 0 ? undefined : groups![visible[n - 1]];
+      if (g && (n === 0 || g !== prev)) {
+        body.push(
+          <tr key={`group-${idx}`} className="bg-slate-50/70">
+            <td colSpan={colSpan} className="px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-steel">{g}</td>
+          </tr>,
+        );
+      }
+    }
+    body.push(rows[idx]);
+  });
 
   return (
     <div className="space-y-3" ref={topRef}>
@@ -140,13 +233,20 @@ export function PagedTable({
       )}
       <div className={bare ? "overflow-x-auto" : `${card} overflow-x-auto`}>
         <table className={tableClassName}>
-          <thead className={`${bare ? "" : "bg-slate-50 "}text-left text-xs uppercase tracking-wide text-steel`}>{head}</thead>
-          <tbody className={`divide-y ${bare ? "divide-slate-200" : "divide-slate-100"}`}>
-            {visible}
+          <thead className={`${shaded ? "bg-slate-50 " : ""}text-left text-xs uppercase tracking-wide text-steel`}>
+            {columns ? (
+              <tr>
+                {columns.map((c) => <SortHeading key={c.key} col={c} sort={sort} onSort={changeSort} />)}
+              </tr>
+            ) : head}
+          </thead>
+          <tbody className={`divide-y ${divideClassName}`}>
+            {body}
             {total === 0 && (
               <tr><td colSpan={colSpan} className="px-4 py-10 text-center text-steel">{empty}</td></tr>
             )}
           </tbody>
+          {footer}
         </table>
       </div>
       {showPager && (

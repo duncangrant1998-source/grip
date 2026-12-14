@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { inShop } from "@/lib/auth";
 import { runAction, redirect, type ActionState } from "@/lib/action";
+import { addSuppliers, readSupplierCsv, type SupplierImportState } from "@/lib/supplier-csv";
 
 const uuid = z.string().uuid();
 const optUuid = z.preprocess((v) => (v === "" || v == null ? undefined : v), uuid.optional());
@@ -248,13 +249,15 @@ export async function createSupplier(_prev: ActionState, form: FormData): Promis
   const s = parsed.data;
 
   const result = await runAction("purchaseOrders.manage", async (session) => {
-    await inShop(session, (tx) => tx`
+    const [row] = await inShop(session, (tx) => tx<{ id: string }[]>`
       INSERT INTO grip.suppliers
         (tenant_id, name, account_no, phone, email, lead_time_days,
          address_line1, city, region, postal_code, hours, delivery_notes)
       VALUES (${session.tenantId}, ${s.name}, ${s.account_no}, ${s.phone}, ${s.email}, ${s.lead_time_days},
-              ${s.address_line1}, ${s.city}, ${s.region}, ${s.postal_code}, ${s.hours}, ${s.delivery_notes})`);
+              ${s.address_line1}, ${s.city}, ${s.region}, ${s.postal_code}, ${s.hours}, ${s.delivery_notes})
+      RETURNING id`);
     revalidatePath("/app/parts/suppliers");
+    redirect(`/app/parts/suppliers/${row.id}`);
   });
   return result.error === "That already exists." ? { error: "You already have a supplier with that name." } : result;
 }
@@ -273,6 +276,25 @@ export async function updateSupplier(_prev: ActionState, form: FormData): Promis
         postal_code = ${s.postal_code}, hours = ${s.hours}, delivery_notes = ${s.delivery_notes}
       WHERE id = ${s.id}`);
     revalidatePath("/app/parts/suppliers");
+    revalidatePath(`/app/parts/suppliers/${s.id}`);
   });
   return result.error === "That already exists." ? { error: "You already have a supplier with that name." } : result;
+}
+
+/** Loads suppliers from a CSV. Only ever adds; see src/lib/supplier-csv.ts. */
+export async function importSuppliers(_prev: SupplierImportState, form: FormData): Promise<SupplierImportState> {
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose a CSV file first." };
+  if (file.size > 1_000_000) return { error: "That file is larger than 1 MB." };
+
+  const parsed = readSupplierCsv(await file.text());
+  if ("error" in parsed) return { error: parsed.error };
+
+  let report: SupplierImportState["report"];
+  const result = await runAction("purchaseOrders.manage", async (session) => {
+    const added = await inShop(session, (tx) => addSuppliers(tx, session.tenantId, parsed.suppliers));
+    report = { ...added, skipped: parsed.skipped };
+    revalidatePath("/app/parts/suppliers");
+  });
+  return result.error ? { error: result.error } : { report };
 }

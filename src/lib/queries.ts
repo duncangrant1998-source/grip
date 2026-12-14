@@ -280,7 +280,8 @@ export type CustomerRow = {
   address: string | null; vehicles: string; open_orders: string;
 };
 
-export function listCustomers(session: Session, q: string) {
+/** `limit` caps the pickers; the customer list passes null so it can sort and page everyone. */
+export function listCustomers(session: Session, q: string, limit: number | null = 100) {
   const like = "%" + q + "%";
   return inShop(session, (tx) => tx<CustomerRow[]>`
     SELECT c.id, c.display_name, c.phone, c.email,
@@ -299,7 +300,7 @@ export function listCustomers(session: Session, q: string) {
                               OR concat_ws(' ', v.make, v.model) ILIKE ${like})))`
       : tx`true`}
     ORDER BY c.display_name
-    LIMIT 100`);
+    LIMIT ${limit}`);
 }
 
 export type ServiceVisit = {

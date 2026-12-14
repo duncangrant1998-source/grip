@@ -193,14 +193,30 @@ export type SupplierRow = {
   parts: string; open_pos: string;
 };
 
-export function listSuppliers(session: Session) {
+/** Every supplier, or those matching `q` on their own details or a part they supply. */
+export function listSuppliers(session: Session, q = "") {
+  const like = "%" + q + "%";
   return inShop(session, (tx) => tx<SupplierRow[]>`
     SELECT s.id, s.name, s.account_no, s.phone, s.email, s.lead_time_days, s.is_active,
            s.address_line1, s.city, s.region, s.postal_code, s.hours, s.delivery_notes,
            (SELECT count(*) FROM grip.parts p WHERE p.supplier_id = s.id AND p.is_active) AS parts,
            (SELECT count(*) FROM grip.purchase_orders po
               WHERE po.supplier_id = s.id AND po.status IN ('draft','ordered','partial')) AS open_pos
-    FROM grip.suppliers s ORDER BY s.is_active DESC, s.name`);
+    FROM grip.suppliers s
+    WHERE ${q
+      ? tx`(s.name ILIKE ${like} OR s.account_no ILIKE ${like} OR s.phone ILIKE ${like}
+            OR s.email ILIKE ${like} OR s.hours ILIKE ${like} OR s.delivery_notes ILIKE ${like}
+            OR concat_ws(' ', s.address_line1, s.city, s.region, s.postal_code) ILIKE ${like}
+            OR EXISTS (SELECT 1 FROM grip.parts p
+                       WHERE p.supplier_id = s.id AND p.is_active
+                         AND (p.sku ILIKE ${like} OR p.description ILIKE ${like})))`
+      : tx`true`}
+    ORDER BY s.is_active DESC, s.name`);
+}
+
+export async function getSupplier(session: Session, id: string): Promise<SupplierRow | null> {
+  const all = await listSuppliers(session);
+  return all.find((s) => s.id === id) ?? null;
 }
 
 export function activeSuppliers(session: Session) {

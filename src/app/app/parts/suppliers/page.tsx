@@ -1,155 +1,133 @@
 import Link from "next/link";
 import { requireDepartment } from "@/lib/auth";
 import { can } from "@/lib/permissions";
-import { listSuppliers, type SupplierRow } from "@/lib/parts-queries";
+import { listSuppliers } from "@/lib/parts-queries";
+import { num } from "@/lib/sort";
 import { ActionForm } from "@/components/ActionForm";
-import { btn, card, input, label } from "@/components/ui";
-import { createSupplier, updateSupplier } from "../actions";
+import { ClickRow } from "@/components/ClickRow";
+import { PagedTable } from "@/components/PagedTable";
+import { btn, btnGhost, card, input } from "@/components/ui";
+import { createSupplier } from "../actions";
+import { ImportSuppliers } from "./ImportSuppliers";
+import { SupplierFields } from "./SupplierFields";
 
 export const dynamic = "force-dynamic";
-
-/** The fields a supplier has, shared by "add" and "edit". */
-function SupplierFields({ s, prefix }: { s?: SupplierRow; prefix: string }) {
-  const id = (n: string) => `${prefix}-${n}`;
-  return (
-    <div className="grid gap-3 sm:grid-cols-12">
-      <div className="sm:col-span-5">
-        <label className={label} htmlFor={id("name")}>Name</label>
-        <input id={id("name")} name="name" required defaultValue={s?.name} className={`${input} w-full`} />
-      </div>
-      <div className="sm:col-span-3">
-        <label className={label} htmlFor={id("acct")}>Account no.</label>
-        <input id={id("acct")} name="account_no" defaultValue={s?.account_no ?? ""} className={`${input} w-full`} />
-      </div>
-      <div className="sm:col-span-2">
-        <label className={label} htmlFor={id("phone")}>Phone</label>
-        <input id={id("phone")} name="phone" defaultValue={s?.phone ?? ""} className={`${input} w-full`} />
-      </div>
-      <div className="sm:col-span-2">
-        <label className={label} htmlFor={id("email")}>Email</label>
-        <input id={id("email")} name="email" type="email" defaultValue={s?.email ?? ""} className={`${input} w-full`} />
-      </div>
-
-      <div className="sm:col-span-5">
-        <label className={label} htmlFor={id("addr")}>Address</label>
-        <input id={id("addr")} name="address_line1" defaultValue={s?.address_line1 ?? ""} className={`${input} w-full`} />
-      </div>
-      <div className="sm:col-span-3">
-        <label className={label} htmlFor={id("city")}>City</label>
-        <input id={id("city")} name="city" defaultValue={s?.city ?? ""} className={`${input} w-full`} />
-      </div>
-      <div className="sm:col-span-2">
-        <label className={label} htmlFor={id("region")}>Province</label>
-        <input id={id("region")} name="region" defaultValue={s?.region ?? "ON"} className={`${input} w-full`} />
-      </div>
-      <div className="sm:col-span-2">
-        <label className={label} htmlFor={id("postal")}>Postal code</label>
-        <input id={id("postal")} name="postal_code" defaultValue={s?.postal_code ?? ""} className={`${input} w-full`} />
-      </div>
-
-      <div className="sm:col-span-6">
-        <label className={label} htmlFor={id("hours")}>Hours of operation</label>
-        <input
-          id={id("hours")} name="hours" defaultValue={s?.hours ?? ""} maxLength={300}
-          placeholder="e.g. Mon–Fri 7:30–5:00, Sat 8:00–12:00, closed Sunday" className={`${input} w-full`}
-        />
-      </div>
-      <div className="sm:col-span-2">
-        <label className={label} htmlFor={id("lead")}>Lead time (days)</label>
-        <input id={id("lead")} name="lead_time_days" inputMode="numeric" defaultValue={s?.lead_time_days ?? 2} className={`${input} w-full`} />
-      </div>
-      <div className="sm:col-span-12">
-        <label className={label} htmlFor={id("delivery")}>Delivery</label>
-        <textarea
-          id={id("delivery")} name="delivery_notes" rows={2} defaultValue={s?.delivery_notes ?? ""} maxLength={1000}
-          placeholder="e.g. Same-day if ordered before 10 a.m. Two truck runs a day, 11:00 and 3:30. Free delivery over $150."
-          className={`${input} w-full`}
-        />
-      </div>
-    </div>
-  );
-}
 
 export default async function SuppliersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ panel?: string }>;
+  searchParams: Promise<{ q?: string; panel?: string }>;
 }) {
   const session = await requireDepartment("parts");
-  const { panel } = await searchParams;
-  const suppliers = await listSuppliers(session);
+  const { q = "", panel } = await searchParams;
+  const suppliers = await listSuppliers(session, q.trim());
   const canEdit = can(session.role, "purchaseOrders.manage", session.extraRoles);
-  const adding = canEdit && (panel === "add" || suppliers.length === 0);
+
+  // Toggle a panel from its own button, keeping the search.
+  const href = (target: "add" | "import") => {
+    const p = new URLSearchParams();
+    if (q) p.set("q", q);
+    if (panel !== target) p.set("panel", target);
+    const qs = p.toString();
+    return `/app/parts/suppliers${qs ? `?${qs}` : ""}`;
+  };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Suppliers</h1>
-        {canEdit && suppliers.length > 0 && (
-          <Link href={panel === "add" ? "/app/parts/suppliers" : "/app/parts/suppliers?panel=add"} className={btn}>
-            {panel === "add" ? "Close" : "Add a supplier"}
-          </Link>
-        )}
+        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+          <form className="flex w-full gap-2 sm:w-auto">
+            <input
+              name="q" defaultValue={q} placeholder="Name, account, phone, email, address, part…"
+              className={`${input} min-w-0 flex-1 sm:w-80 sm:flex-none`} aria-label="Search suppliers"
+            />
+            <button className={btn}>Search</button>
+          </form>
+          {canEdit && (
+            <Link href={href("import")} className={btnGhost}>
+              {panel === "import" ? "Close" : "Import CSV"}
+            </Link>
+          )}
+          <a href="/app/parts/suppliers/export" className={btnGhost} download>Export CSV</a>
+          {canEdit && (
+            <Link href={href("add")} className={btn}>
+              {panel === "add" ? "Close" : "Add A Supplier"}
+            </Link>
+          )}
+        </div>
       </div>
 
-      {adding && (
+      {canEdit && panel === "add" && (
         <section className={`${card} p-5`}>
           <h2 className="mb-4 font-semibold">Add a supplier</h2>
-          <ActionForm action={createSupplier} className="space-y-4">
+          <ActionForm action={createSupplier} className="space-y-4" keepAfterSuccess>
             <SupplierFields prefix="new" />
-            <button className={btn}>Add supplier</button>
+            <button className={btn}>Save Supplier</button>
           </ActionForm>
         </section>
       )}
 
-      <div className={`${card} divide-y divide-slate-100`}>
-        {suppliers.map((s) => {
+      {canEdit && panel === "import" && (
+        <section className={`${card} p-5`}>
+          <h2 className="mb-2 font-semibold">Import from a spreadsheet</h2>
+          <div className="space-y-4">
+            <p className="max-w-3xl text-xs text-steel">
+              One row per supplier. The heading must include <code>name</code>, and may also use{" "}
+              <code>account_no</code>, <code>phone</code>, <code>email</code>, <code>address</code>,{" "}
+              <code>city</code>, <code>province</code>, <code>postal_code</code>, <code>hours</code>,{" "}
+              <code>lead_time_days</code>, <code>delivery_notes</code> and <code>active</code>.
+              Anything else is ignored. Suppliers already on file are matched by name and left
+              exactly as they are — an import only ever adds.
+            </p>
+            <ImportSuppliers />
+          </div>
+        </section>
+      )}
+
+      <PagedTable
+        colSpan={8}
+        empty={q ? "No suppliers match that search." : "No suppliers yet."}
+        columns={[
+          { key: "name", label: "Supplier" },
+          { key: "account", label: "Account no." },
+          { key: "phone", label: "Phone" },
+          { key: "email", label: "Email" },
+          { key: "address", label: "Address" },
+          { key: "lead", label: "Lead time", align: "right" },
+          { key: "parts", label: "Parts", align: "right" },
+          { key: "open", label: "Open orders", align: "right" },
+        ]}
+        sortValues={suppliers.map((s) => ({
+          name: s.name, account: s.account_no, phone: s.phone, email: s.email,
+          address: [s.address_line1, s.city, s.region, s.postal_code].filter(Boolean).join(", "),
+          lead: s.lead_time_days, parts: num(s.parts), open: num(s.open_pos),
+        }))}
+        rows={suppliers.map((s) => {
           const address = [s.address_line1, s.city, s.region, s.postal_code].filter(Boolean).join(", ");
           return (
-            <div key={s.id} className={`p-5 ${s.is_active ? "" : "opacity-60"}`}>
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div>
-                  <span className="font-semibold">{s.name}</span>
-                  {!s.is_active && <span className="ml-2 text-xs text-steel">inactive</span>}
-                  <div className="text-xs text-steel">
-                    {[s.account_no && `Acct ${s.account_no}`, s.phone, s.email].filter(Boolean).join(" · ")}
-                  </div>
-                </div>
-                <div className="text-xs text-steel">
-                  {s.parts} part{s.parts === "1" ? "" : "s"} · {s.open_pos} open order{s.open_pos === "1" ? "" : "s"}
-                </div>
-              </div>
-
-              <dl className="mt-3 grid gap-x-8 gap-y-1 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
-                {address && (<><dt className="text-xs text-steel">Address</dt><dd>{address}</dd></>)}
-                {s.hours && (<><dt className="text-xs text-steel">Hours</dt><dd>{s.hours}</dd></>)}
-                <dt className="text-xs text-steel">Delivery</dt>
-                <dd>
-                  <span className="font-medium">{s.lead_time_days}-day lead time</span>
-                  {s.delivery_notes && <span className="text-steel"> · {s.delivery_notes}</span>}
-                </dd>
-              </dl>
-
-              {canEdit && (
-                <details className="mt-3">
-                  <summary className="cursor-pointer text-xs text-steel hover:text-ink">Edit</summary>
-                  <ActionForm action={updateSupplier} className="mt-3 space-y-4" keepAfterSuccess>
-                    <input type="hidden" name="id" value={s.id} />
-                    <SupplierFields s={s} prefix={`s-${s.id}`} />
-                    <label className="flex items-center gap-2 text-sm">
-                      <input type="checkbox" name="is_active" defaultChecked={s.is_active} /> Active
-                    </label>
-                    <button className={btn}>Save</button>
-                  </ActionForm>
-                </details>
-              )}
-            </div>
+            <ClickRow key={s.id} href={`/app/parts/suppliers/${s.id}`} className={s.is_active ? "" : "opacity-60"}>
+              <td className="px-4 py-3 font-medium">
+                <Link href={`/app/parts/suppliers/${s.id}`} className="hover:underline">{s.name}</Link>
+                {!s.is_active && <span className="ml-2 text-xs font-normal text-steel">inactive</span>}
+              </td>
+              <td className="whitespace-nowrap px-4 py-3 text-steel">{s.account_no ?? "—"}</td>
+              <td className="whitespace-nowrap px-4 py-3 text-steel">{s.phone ?? "—"}</td>
+              <td className="px-4 py-3 text-steel">{s.email ?? "—"}</td>
+              <td className="max-w-xs truncate px-4 py-3 text-steel">{address || "—"}</td>
+              <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                {s.lead_time_days} day{s.lead_time_days === 1 ? "" : "s"}
+              </td>
+              <td className="px-4 py-3 text-right tabular-nums">{s.parts}</td>
+              <td className="px-4 py-3 text-right tabular-nums">
+                {Number(s.open_pos) > 0
+                  ? <span className="font-medium">{s.open_pos}</span>
+                  : <span className="text-steel">0</span>}
+              </td>
+            </ClickRow>
           );
         })}
-        {suppliers.length === 0 && (
-          <p className="p-8 text-center text-sm text-steel">No suppliers yet. Add your first above.</p>
-        )}
-      </div>
+      />
     </div>
   );
 }
