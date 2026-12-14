@@ -204,9 +204,9 @@ export default async function WorkOrderPage({
                         fields={{ work_order_id: order.id, line_id: p.id }}
                         fieldName="labour_line_id"
                         value={p.labour_line_id ?? ""}
-                        options={labour.map((l) => ({ value: l.id, label: `Job: ${l.description}` }))}
-                        emptyLabel="Not on a job"
-                        label="Job"
+                        options={labour.map((l) => ({ value: l.id, label: `Service: ${l.description}` }))}
+                        emptyLabel="Not on a service"
+                        label="Service"
                       />
                     )}
                     {mayPart && tierOptions.length > 0 && p.qty_consumed === 0 && (
@@ -263,7 +263,7 @@ export default async function WorkOrderPage({
               </tr>
         ))}
         {list.length === 0 && (
-          <tr><td colSpan={(showCost ? 6 : 5) + (mayPart ? 1 : 0)} className="px-5 py-4 text-center text-steel">No parts on this job yet.</td></tr>
+          <tr><td colSpan={(showCost ? 6 : 5) + (mayPart ? 1 : 0)} className="px-5 py-4 text-center text-steel">No parts on this service yet.</td></tr>
         )}
       </tbody>
     </table>
@@ -392,7 +392,7 @@ export default async function WorkOrderPage({
   // where parts go while an order has no job at all.
   const loose: Job | null = looseParts.length > 0 || (labour.length === 0 && mayPart) ? {
     id: LOOSE,
-    title: "Parts not on a job",
+    title: "Parts not on a service",
     tech: "",
     partCount: looseParts.length,
     labour: 0,
@@ -523,7 +523,7 @@ export default async function WorkOrderPage({
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
           <h2 className="font-semibold">Service</h2>
           <span className="text-xs text-steel">
-            Default: {MODE_LABELS[order.labour_billing_mode]} · click a job to open it
+            Default: {MODE_LABELS[order.labour_billing_mode]} · click a service to open it
           </span>
         </div>
 
@@ -532,12 +532,13 @@ export default async function WorkOrderPage({
           openJob={partq.trim() ? searchingJob : undefined}
         />
         {labour.length === 0 && !loose && (
-          <p className="px-5 py-6 text-center text-sm text-steel">No jobs yet.</p>
+          <p className="px-5 py-6 text-center text-sm text-steel">No services yet.</p>
         )}
 
         {mayLabour && (
           <AddLabourForm
             orderId={order.id}
+            hasServices={labour.length > 0}
             defaultMode={order.labour_billing_mode}
             isTech={isTech}
             techs={techs}

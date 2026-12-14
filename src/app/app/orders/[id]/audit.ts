@@ -19,7 +19,7 @@ export function describeAudit(action: string, diff: Diff): string {
     case "part.price_edited":
       return `changed the price of ${str(d.description)} from $${Number(d.from).toFixed(2)} to $${Number(d.to).toFixed(2)} each`;
     case "part.moved":
-      return d.job ? `moved ${str(d.description)} to the job ${str(d.job)}` : `took ${str(d.description)} off its job`;
+      return d.job ? `moved ${str(d.description)} to the service ${str(d.job)}` : `took ${str(d.description)} off its service`;
     case "part.tax_changed":
       return `${d.taxable ? "turned tax on for" : "turned tax off for"} ${str(d.description)}`;
     case "work_order.notes_edited":

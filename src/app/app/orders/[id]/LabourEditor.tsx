@@ -253,7 +253,7 @@ export function LabourRow({
           <ActionForm action={removeLabour} className="mt-1.5">
             <input type="hidden" name="work_order_id" value={orderId} />
             <input type="hidden" name="line_id" value={line.id} />
-            <button className={btnDanger} title="Delete this job. Its parts stay on the order, under Parts not on a job.">Delete Job</button>
+            <button className={btnDanger} title="Delete this service. Its parts stay on the order, under Parts not on a service.">Delete Service</button>
           </ActionForm>
         )}
       </td>
@@ -267,9 +267,10 @@ type Found = {
 };
 
 export function AddLabourForm({
-  orderId, defaultMode, isTech, techs, shopRate, tierOptions, defaultTierId,
+  orderId, hasServices, defaultMode, isTech, techs, shopRate, tierOptions, defaultTierId,
 }: {
   orderId: string;
+  hasServices: boolean;
   defaultMode: Mode;
   isTech: boolean;
   techs: { id: string; full_name: string }[];
@@ -362,8 +363,9 @@ export function AddLabourForm({
   return (
     <form
       onSubmit={(e) => { e.preventDefault(); if (!pending) submit(); }}
-      className="grid gap-3 border-t border-slate-100 bg-slate-50 p-4 sm:grid-cols-12"
+      className="grid gap-3 border-t-4 border-slate-200 bg-slate-50 p-4 sm:grid-cols-12"
     >
+      <h3 className="font-semibold sm:col-span-12">{hasServices ? "Add Another Service" : "Add A Service"}</h3>
       <div className="sm:col-span-2">
         <label className={label} htmlFor="l-abv">ABV</label>
         <input
@@ -375,7 +377,7 @@ export function AddLabourForm({
         />
       </div>
       <div className="sm:col-span-10">
-        <label className={label} htmlFor="l-desc">New job description</label>
+        <label className={label} htmlFor="l-desc">Service description</label>
         <input
           id="l-desc" ref={descRef} value={f.description} maxLength={300}
           onChange={(e) => patch({ description: e.target.value })}
@@ -439,7 +441,7 @@ export function AddLabourForm({
             <input type="checkbox" checked={f.taxable} onChange={(e) => patch({ taxable: e.target.checked })} /> Taxable
           </label>
         )}
-        <button className={btn} disabled={pending}>{pending ? "Adding…" : "Add Job"}</button>
+        <button className={btn} disabled={pending}>{pending ? "Adding…" : "Add Service"}</button>
         {error && <span role="alert" className="text-sm text-red-700">{error}</span>}
       </div>
       <p className="text-xs text-steel sm:col-span-12">

@@ -27,12 +27,12 @@ export type Job = {
 
 const SORTS = {
   added: "Order Added",
-  title: "Job Name",
+  title: "Service Name",
   tech: "Technician",
   partCount: "Number Of Parts",
   labour: "Labour Amount",
   parts: "Parts Amount",
-  total: "Job Total",
+  total: "Service Total",
 } as const;
 type Sort = keyof typeof SORTS;
 

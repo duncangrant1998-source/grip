@@ -275,7 +275,7 @@ function JobsTable({ labour, parts, className, bare }: { labour: Labour[]; parts
     <table className={`w-full text-sm ${className}`}>
       <thead className={`border-b ${rule} text-left text-xs uppercase tracking-wide text-steel`}>
         <tr>
-          <th className="py-2">Job</th>
+          <th className="py-2">Service</th>
           <th className="py-2 text-right">Qty / Hours</th>
           <th className="py-2 text-right">Price / Rate</th>
           <th className="py-2 text-right">Amount</th>
