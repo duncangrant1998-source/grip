@@ -521,7 +521,7 @@ export default async function WorkOrderPage({
       {/* Jobs: labour and parts together ------------------------------------- */}
       <section id="parts" className={`${card} scroll-mt-4 overflow-hidden`}>
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
-          <h2 className="font-semibold">Jobs</h2>
+          <h2 className="font-semibold">Service</h2>
           <span className="text-xs text-steel">
             Default: {MODE_LABELS[order.labour_billing_mode]} · click a job to open it
           </span>
