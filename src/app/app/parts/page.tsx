@@ -3,7 +3,8 @@ import { ClickRow } from "@/components/ClickRow";
 import { requireDepartment } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import {
-  activeSuppliers, categoryCounts, inventorySummary, listParts, resolvePartSearch, type PartView,
+  activeSuppliers, categoryCounts, inventorySummary, listParts, managedCategories, resolvePartSearch,
+  type PartView,
 } from "@/lib/parts-queries";
 import { money } from "@/lib/format";
 import { ActionForm } from "@/components/ActionForm";
@@ -11,6 +12,8 @@ import { LiveRefresh } from "@/components/LiveRefresh";
 import { btn, btnGhost, card, input } from "@/components/ui";
 import { createPart } from "./actions";
 import { PartFields } from "./PartFields";
+import { CategorySettings } from "./CategorySettings";
+import { MoveParts } from "./MoveParts";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +29,7 @@ const NONE = "__none__";
 export default async function InventoryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; view?: string; cat?: string; sub?: string; panel?: string }>;
+  searchParams: Promise<{ q?: string; view?: string; cat?: string; sub?: string; panel?: string; sort?: string; dir?: string }>;
 }) {
   const session = await requireDepartment("parts");
   const sp = await searchParams;
@@ -41,11 +44,12 @@ export default async function InventoryPage({
   // A VIN in the search box becomes "parts for that vehicle".
   const { vehicle, vinError } = await resolvePartSearch(q);
 
-  const [summary, parts, suppliers, cats] = await Promise.all([
+  const [summary, parts, suppliers, cats, managed] = await Promise.all([
     inventorySummary(session),
     listParts(session, { q, view, vehicle, category: cat || undefined, subcategory: sub || undefined }),
     canEdit ? activeSuppliers(session) : Promise.resolve([]),
     categoryCounts(session),
+    managedCategories(session),
   ]);
 
   // The category bar: one chip per category, with the sub-categories of the chosen one beneath.
@@ -57,9 +61,17 @@ export default async function InventoryPage({
     entry.subs.set(c.subcategory ?? NONE, (entry.subs.get(c.subcategory ?? NONE) ?? 0) + c.n);
     byCategory.set(key, entry);
   }
+  // Categories set up in settings show even before any part is in them.
+  for (const c of managed) {
+    const entry = byCategory.get(c.category) ?? { n: 0, subs: new Map<string, number>() };
+    if (c.subcategory && !entry.subs.has(c.subcategory)) entry.subs.set(c.subcategory, 0);
+    byCategory.set(c.category, entry);
+  }
+  const chips = [...byCategory.entries()].sort(([a], [b]) =>
+    a === NONE ? 1 : b === NONE ? -1 : a.localeCompare(b));
   const total = cats.reduce((n, c) => n + c.n, 0);
-  const categoryNames = [...byCategory.keys()].filter((k) => k !== NONE);
-  const subcategoryNames = [...new Set(cats.map((c) => c.subcategory).filter((s): s is string => !!s))];
+  const categoryNames = chips.map(([k]) => k).filter((k) => k !== NONE);
+  const subcategoryNames = [...new Set(managed.map((c) => c.subcategory).filter((s): s is string => !!s))];
 
   const href = (next: { view?: string; cat?: string; sub?: string; panel?: string | null }) => {
     const p = new URLSearchParams();
@@ -84,7 +96,12 @@ export default async function InventoryPage({
     { label: "Open purchase orders", value: String(summary.openPos), href: "/app/parts/orders" },
   ];
 
-  const colSpan = showCost ? 9 : 8;
+  const moveTargets = managed.map((c) => ({
+    id: c.id,
+    label: c.subcategory ? `${c.category} › ${c.subcategory}` : c.category,
+  }));
+
+  const colSpan = (showCost ? 9 : 8) + (canEdit ? 1 : 0);
   let lastGroup: string | null = null;
 
   return (
@@ -93,11 +110,30 @@ export default async function InventoryPage({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Inventory</h1>
         {canEdit && (
-          <Link href={href({ panel: sp.panel === "add" ? null : "add" })} className={btn}>
-            {sp.panel === "add" ? "Close" : "Add a part"}
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link href={href({ panel: sp.panel === "add" ? null : "add" })} className={btn}>
+              {sp.panel === "add" ? "Close" : "Add a part"}
+            </Link>
+            <Link
+              href={href({ panel: sp.panel === "settings" ? null : "settings", cat: "", sub: "" })}
+              aria-label="Inventory Settings" title="Inventory Settings" aria-expanded={sp.panel === "settings"}
+              className={`rounded-md border px-3 py-2 text-sm font-bold leading-5 ${
+                sp.panel === "settings" ? "border-shop bg-orange-50" : "border-slate-300 bg-white hover:bg-slate-50"
+              }`}
+            >
+              ...
+            </Link>
+          </div>
         )}
       </div>
+
+      {canEdit && sp.panel === "settings" && (
+        <CategorySettings
+          categories={managed}
+          sort={sp.sort === "parts" ? "parts" : "name"}
+          desc={sp.dir === "desc"}
+        />
+      )}
 
       {canEdit && sp.panel === "add" && (
         <section className={`${card} p-5`}>
@@ -134,7 +170,7 @@ export default async function InventoryPage({
             >
               All categories <span className="text-xs text-steel">{total}</span>
             </Link>
-            {[...byCategory.entries()].map(([name, c]) => (
+            {chips.map(([name, c]) => (
               <Link
                 key={name}
                 href={href({ cat: name, sub: "" })}
@@ -207,68 +243,95 @@ export default async function InventoryPage({
       )}
       {vinError && <p role="alert" className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-800">{vinError}</p>}
 
-      <div className={`${card} overflow-x-auto`}>
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-steel">
-            <tr>
-              <th className="px-4 py-3">SKU</th>
-              <th className="px-4 py-3">Description</th>
-              <th className="px-4 py-3">Bin</th>
-              <th className="px-3 py-3 text-right">On hand</th>
-              <th className="px-3 py-3 text-right">Reserved</th>
-              <th className="px-3 py-3 text-right">Available</th>
-              <th className="px-3 py-3 text-right">On order</th>
-              {showCost && <th className="px-3 py-3 text-right">Cost</th>}
-              <th className="px-3 py-3 text-right">Price</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {parts.map((p) => {
-              const low = p.reorder_point > 0 && p.available <= p.reorder_point;
-              const group = [p.category ?? "Uncategorised", p.subcategory].filter(Boolean).join(" › ");
-              const header = group !== lastGroup;
-              lastGroup = group;
-              return [
-                header && (
-                  <tr key={`g-${group}`} className="bg-slate-50/70">
-                    <td colSpan={colSpan} className="px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-steel">
-                      {group}
+      <PartsTable canEdit={canEdit} targets={moveTargets}>
+        <div className={`${card} overflow-x-auto`}>
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-steel">
+              <tr>
+                {canEdit && (
+                  <th className="w-10 p-0">
+                    <label className="flex cursor-pointer px-4 py-3">
+                      <input type="checkbox" data-select-all aria-label="Select all parts shown" />
+                    </label>
+                  </th>
+                )}
+                <th className="px-4 py-3">SKU</th>
+                <th className="px-4 py-3">Description</th>
+                <th className="px-4 py-3">Bin</th>
+                <th className="px-3 py-3 text-right">On hand</th>
+                <th className="px-3 py-3 text-right">Reserved</th>
+                <th className="px-3 py-3 text-right">Available</th>
+                <th className="px-3 py-3 text-right">On order</th>
+                {showCost && <th className="px-3 py-3 text-right">Cost</th>}
+                <th className="px-3 py-3 text-right">Price</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {parts.map((p) => {
+                const low = p.reorder_point > 0 && p.available <= p.reorder_point;
+                const group = [p.category ?? "Uncategorised", p.subcategory].filter(Boolean).join(" › ");
+                const header = group !== lastGroup;
+                lastGroup = group;
+                return [
+                  header && (
+                    <tr key={`g-${group}`} className="bg-slate-50/70">
+                      <td colSpan={colSpan} className="px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-steel">
+                        {group}
+                      </td>
+                    </tr>
+                  ),
+                  <ClickRow key={p.id} href={`/app/parts/${p.id}`}>
+                    {canEdit && (
+                      <td className="w-10 p-0">
+                        <label className="flex cursor-pointer px-4 py-3">
+                          <input type="checkbox" name="part_id" value={p.id} aria-label={`Select ${p.sku}`} />
+                        </label>
+                      </td>
+                    )}
+                    <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs">
+                      <Link href={`/app/parts/${p.id}`} className="font-semibold hover:underline">{p.sku}</Link>
                     </td>
-                  </tr>
-                ),
-                <ClickRow key={p.id} href={`/app/parts/${p.id}`}>
-                  <td className="px-4 py-2.5 font-mono text-xs">
-                    <Link href={`/app/parts/${p.id}`} className="font-semibold hover:underline">{p.sku}</Link>
-                  </td>
-                  <td className="px-4 py-2.5">
-                    {p.description}
-                    {p.supplier_name && <div className="text-xs text-steel">{p.supplier_name}</div>}
-                  </td>
-                  <td className="px-4 py-2.5 text-steel">{p.bin_location}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{p.on_hand}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums text-steel">{p.reserved || ""}</td>
-                  <td className={`px-3 py-2.5 text-right font-semibold tabular-nums ${
-                    p.available <= 0 ? "text-red-700" : low ? "text-amber-700" : ""
-                  }`}>
-                    {p.available}
-                    {low && p.available > 0 && <span className="ml-1 text-[10px] font-medium uppercase">low</span>}
-                  </td>
-                  <td className="px-3 py-2.5 text-right tabular-nums text-steel">{p.on_order || ""}</td>
-                  {showCost && <td className="px-3 py-2.5 text-right tabular-nums text-steel">{money(p.unit_cost)}</td>}
-                  <td className="px-3 py-2.5 text-right tabular-nums">{money(p.unit_price)}</td>
-                </ClickRow>,
-              ];
-            })}
-            {parts.length === 0 && (
-              <tr><td colSpan={colSpan} className="px-4 py-10 text-center text-steel">
-                {q || cat || view !== "all"
-                  ? "No parts match."
-                  : canEdit ? "No parts yet — use Add a part above." : "No parts yet."}
-              </td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+                    <td className="px-4 py-2.5">
+                      {p.description}
+                      {p.supplier_name && <div className="text-xs text-steel">{p.supplier_name}</div>}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-2.5 text-steel">{p.bin_location}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{p.on_hand}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-steel">{p.reserved || ""}</td>
+                    <td className={`px-3 py-2.5 text-right font-semibold tabular-nums ${
+                      p.available <= 0 ? "text-red-700" : low ? "text-amber-700" : ""
+                    }`}>
+                      {p.available}
+                      {low && p.available > 0 && <span className="ml-1 text-[10px] font-medium uppercase">low</span>}
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-steel">{p.on_order || ""}</td>
+                    {showCost && <td className="px-3 py-2.5 text-right tabular-nums text-steel">{money(p.unit_cost)}</td>}
+                    <td className="px-3 py-2.5 text-right tabular-nums">{money(p.unit_price)}</td>
+                  </ClickRow>,
+                ];
+              })}
+              {parts.length === 0 && (
+                <tr><td colSpan={colSpan} className="px-4 py-10 text-center text-steel">
+                  {q || cat || view !== "all"
+                    ? "No parts match."
+                    : canEdit ? "No parts yet — use Add a part above." : "No parts yet."}
+                </td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </PartsTable>
     </div>
   );
+}
+
+/** Only people who can edit inventory get the move-to-category bar (and a form around the table). */
+function PartsTable({
+  canEdit, targets, children,
+}: {
+  canEdit: boolean;
+  targets: { id: string; label: string }[];
+  children: React.ReactNode;
+}) {
+  return canEdit ? <MoveParts targets={targets}>{children}</MoveParts> : <>{children}</>;
 }

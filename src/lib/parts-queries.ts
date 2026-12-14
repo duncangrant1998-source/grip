@@ -89,6 +89,20 @@ export function categoryCounts(session: Session) {
     ORDER BY category NULLS LAST, subcategory NULLS LAST`);
 }
 
+export type ManagedCategory = { id: string; category: string; subcategory: string | null; n: number };
+
+/** The shop's category list, empty ones included, with how many active parts each holds. */
+export function managedCategories(session: Session) {
+  return inShop(session, (tx) => tx<ManagedCategory[]>`
+    SELECT c.id, c.category, c.subcategory, count(p.id)::int AS n
+    FROM grip.part_categories c
+    LEFT JOIN grip.parts p
+      ON p.tenant_id = c.tenant_id AND p.is_active AND p.category = c.category
+     AND (c.subcategory IS NULL OR p.subcategory = c.subcategory)
+    GROUP BY c.id
+    ORDER BY lower(c.category), lower(c.subcategory) NULLS FIRST`);
+}
+
 export async function inventorySummary(session: Session) {
   const [row] = await inShop(session, (tx) => tx<
     { skus: string; low: string; out: string; value: string; open_pos: string }[]

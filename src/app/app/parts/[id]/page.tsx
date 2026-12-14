@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireDepartment } from "@/lib/auth";
 import { can } from "@/lib/permissions";
-import { activeSuppliers, categoryCounts, getPart } from "@/lib/parts-queries";
+import { activeSuppliers, getPart, managedCategories } from "@/lib/parts-queries";
 import { dateOnly, dateTime, money } from "@/lib/format";
 import { ActionForm } from "@/components/ActionForm";
 import { LiveRefresh } from "@/components/LiveRefresh";
@@ -43,9 +43,9 @@ export default async function PartPage({ params }: { params: Promise<{ id: strin
   const canEdit = can(session.role, "inventory.edit", session.extraRoles);
   const showCost = can(session.role, "parts.viewCost", session.extraRoles);
   const [suppliers, cats] = canEdit
-    ? await Promise.all([activeSuppliers(session), categoryCounts(session)])
+    ? await Promise.all([activeSuppliers(session), managedCategories(session)])
     : [[], []];
-  const categories = [...new Set(cats.map((c) => c.category).filter((c): c is string => !!c))];
+  const categories = [...new Set(cats.map((c) => c.category))];
   const subcategories = [...new Set(cats.map((c) => c.subcategory).filter((c): c is string => !!c))];
   const available = part.on_hand - part.reserved;
   const margin = Number(part.unit_price) > 0
