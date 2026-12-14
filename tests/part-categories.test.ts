@@ -77,6 +77,25 @@ describe("part categories", () => {
     expect(await partRow("ALT-7781")).toEqual({ category: null, subcategory: null });
   });
 
+  test("deleting removes parts from inventory, writes off stock and frees the SKU", async () => {
+    const remove = (ids: string[], s = shop) =>
+      as((tx) => tx`SELECT grip.remove_parts_from_inventory(${ids}::uuid[])`, s);
+    await remove([shop.parts["ALT-7781"]], other);
+    const active = async () => (await owner()<Row[]>`SELECT is_active FROM grip.parts
+      WHERE id = ${shop.parts["ALT-7781"]}`)[0].is_active;
+    expect(await active()).toBe(true);
+
+    await owner()`UPDATE grip.part_stock SET qty_reserved = 1 WHERE part_id = ${shop.parts["BP-1234"]}`;
+    await expect(remove([shop.parts["ALT-7781"], shop.parts["BP-1234"]])).rejects.toThrow("open work order");
+    expect(await active()).toBe(true);
+
+    await remove([shop.parts["ALT-7781"]]);
+    expect(await active()).toBe(false);
+    const [stock] = await owner()<Row[]>`SELECT qty_on_hand FROM grip.part_stock WHERE part_id = ${shop.parts["ALT-7781"]}`;
+    expect(stock.qty_on_hand).toBe(0);
+    await owner()`INSERT INTO grip.parts (tenant_id, sku, description) VALUES (${shop.tenantId}, 'ALT-7781', 'again')`;
+  });
+
   test("one shop can't see or touch another's categories", async () => {
     await file("BP-1234", "Filters", null, other);
     const theirs = await idOf("Filters", null, other);

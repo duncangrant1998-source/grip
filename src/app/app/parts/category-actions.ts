@@ -60,8 +60,24 @@ export async function removeCategory(_prev: ActionState, form: FormData): Promis
   });
 }
 
+/** The bar under the inventory table: its two buttons act on the ticked parts. */
+export async function updateSelectedParts(prev: ActionState, form: FormData): Promise<ActionState> {
+  return form.get("intent") === "delete" ? deleteParts(form) : moveParts(prev, form);
+}
+
+async function deleteParts(form: FormData): Promise<ActionState> {
+  const parsed = z.array(uuid).min(1, "Tick at least one part.").max(1000, "Delete up to 1000 parts at a time.")
+    .safeParse(form.getAll("part_id"));
+  if (!parsed.success) return bad(parsed);
+
+  return runAction("inventory.edit", async (session) => {
+    await inShop(session, (tx) => tx`SELECT grip.remove_parts_from_inventory(${parsed.data}::uuid[])`);
+    revalidatePath("/app/parts", "layout");
+  });
+}
+
 /** Move the ticked parts into one category or sub-category ("none" takes them out of any). */
-export async function moveParts(_prev: ActionState, form: FormData): Promise<ActionState> {
+async function moveParts(_prev: ActionState, form: FormData): Promise<ActionState> {
   const parsed = z.object({
     ids: z.array(uuid).min(1, "Tick at least one part.").max(1000, "Move up to 1000 parts at a time."),
     target: z.union([z.literal("none"), uuid], { errorMap: () => ({ message: "Choose a category." }) }),

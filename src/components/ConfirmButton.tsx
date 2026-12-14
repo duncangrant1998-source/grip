@@ -20,6 +20,7 @@ export function ConfirmButton({
   noteField,
   tone = "danger",
   className,
+  submit,
 }: {
   label: string;
   title?: string;
@@ -29,6 +30,8 @@ export function ConfirmButton({
   noteField?: { name: string; label: string; placeholder?: string };
   tone?: "danger" | "primary";
   className?: string;
+  /** Sent with the form when confirmed, for a form with more than one thing it can do. */
+  submit?: { name: string; value: string };
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const noteId = useId();
@@ -67,7 +70,7 @@ export function ConfirmButton({
               Cancel
             </button>
             <button
-              type="submit" className={tone === "danger" ? `${btnDanger} !bg-red-600 !text-white hover:!bg-red-700` : btn}
+              type="submit" name={submit?.name} value={submit?.value} className={tone === "danger" ? `${btnDanger} !bg-red-600 !text-white hover:!bg-red-700` : btn}
               onClick={() => ref.current?.close()}
             >
               {confirmLabel}
