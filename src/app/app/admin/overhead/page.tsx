@@ -1,5 +1,6 @@
 import { requireDepartment } from "@/lib/auth";
-import { getReport, listBusinessExpenses, monthPay } from "@/lib/admin-queries";
+import { getReport, listBusinessExpenses } from "@/lib/admin-queries";
+import { monthPayroll } from "@/lib/payroll-queries";
 import { getScheduleContext } from "@/lib/schedule-queries";
 import { addDays, startOfMonth } from "@/lib/dates";
 import Link from "next/link";
@@ -29,14 +30,14 @@ export default async function OverheadPage() {
   const [expenses, report, pay] = await Promise.all([
     listBusinessExpenses(session),
     getReport(session, monthStart, addDays(ctx.today, 1), "month"),
-    monthPay(session),
+    monthPayroll(session, ctx.today),
   ]);
 
   const monthlyOverhead = expenses
     .filter((e) => e.is_active)
     .reduce((sum, e) => sum + monthly(e.amount, e.frequency), 0);
   const projectedRevenue = Number(report.projection?.projected_month ?? 0);
-  const projectedPay = Number(pay.projected);
+  const projectedPay = pay.projected;
   const margin = projectedRevenue - monthlyOverhead - projectedPay;
 
   return (
@@ -56,10 +57,10 @@ export default async function OverheadPage() {
           <div className="mt-1 text-2xl font-bold tabular-nums">{money(monthlyOverhead)}</div>
         </div>
         <div className={`${card} p-5`}>
-          <div className="text-xs font-medium uppercase tracking-wide text-steel">Staff pay this month, projected</div>
+          <div className="text-xs font-medium uppercase tracking-wide text-steel">Staff cost this month, projected</div>
           <div className="mt-1 text-2xl font-bold tabular-nums">{money(projectedPay)}</div>
           <p className="mt-1 text-xs text-steel">
-            {money(pay.to_date)} so far. Wages only. <Link href="/app/admin/pay" className="underline">Pay</Link>
+            {money(pay.total)} so far
           </p>
         </div>
         <div className={`${card} p-5`}>
@@ -75,11 +76,32 @@ export default async function OverheadPage() {
       </div>
 
       <section className={`${card} p-5`}>
+        <h2 className="mb-3 font-semibold">Staff costs this month so far</h2>
+        <dl className="space-y-1 text-sm">
+          {[["Wages", pay.wages] as const, ...pay.charges.map((c, i) => [c.name, pay.chargeTotals[i]] as const)].map(
+            ([name, value]) => (
+              <div key={name} className="flex justify-between">
+                <dt className="text-steel">{name}</dt><dd className="tabular-nums">{money(value)}</dd>
+              </div>
+            ),
+          )}
+          <div className="flex justify-between border-t border-slate-200 pt-2 font-semibold">
+            <dt>Total</dt><dd className="tabular-nums">{money(pay.total)}</dd>
+          </div>
+        </dl>
+        {pay.charges.length === 0 && (
+          <p className="mt-2 text-sm text-amber-800">No payroll costs are set up, so this is wages only.</p>
+        )}
+        <p className="mt-3 text-sm">
+          <Link href="/app/admin/payroll" className="underline">See by person and change rates</Link>
+        </p>
+      </section>
+
+      <section className={`${card} p-5`}>
         <h2 className="mb-1 font-semibold">Costs</h2>
         <p className="mb-4 text-xs text-steel">
           Common ones to start with: rent, electricity, water, oil / tire / environmental disposal fees,
-          insurance. Staff wages are counted automatically, so don&apos;t add them here. Vacation pay, CPP,
-          EI and WSIB aren&apos;t calculated yet, so you can enter those.
+          insurance. Staff wages and payroll costs are counted automatically, so don&apos;t add them here.
         </p>
 
         <div className="space-y-3">

@@ -402,3 +402,88 @@ export async function setPay(_prev: ActionState, form: FormData): Promise<Action
     revalidatePath(`/app/admin/staff/${p.id}`);
   });
 }
+
+// --- payroll costs --------------------------------------------------------------------
+
+const yearField = z.coerce.number().int().min(2000).max(2100);
+const amount = (label: string) =>
+  z.coerce.number({ invalid_type_error: `Enter ${label}.` }).min(0, "Can't be negative.").max(100_000_000);
+
+export async function saveCharge(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({
+    id: optUuid,
+    year: yearField,
+    name: z.string().trim().min(1, "Enter a name.").max(60),
+    rate_pct: z.coerce.number({ invalid_type_error: "Enter a percentage." })
+      .min(0, "Can't be negative.").max(100, "A percentage can't be over 100."),
+    exempt_amount: amount("an exempt amount"),
+    over_amount: amount("a starting amount"),
+    up_to_amount: z.preprocess((v) => (v === "" ? null : v), amount("a limit").positive().nullable()),
+    adds_to_wages: checked,
+    on_salary: checked,
+  }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const c = parsed.data;
+  if (c.up_to_amount !== null && c.up_to_amount <= c.over_amount + c.exempt_amount) {
+    return { error: "The limit has to be higher than the exempt and starting amounts." };
+  }
+
+  return runAction("staff.manage", async (session) => {
+    await inShop(session, async (tx) => {
+      if (c.id) {
+        await tx`
+          UPDATE grip.payroll_charges SET name = ${c.name}, rate_pct = ${c.rate_pct},
+            exempt_amount = ${c.exempt_amount}, over_amount = ${c.over_amount},
+            up_to_amount = ${c.up_to_amount}, adds_to_wages = ${c.adds_to_wages}, on_salary = ${c.on_salary}
+          WHERE id = ${c.id}`;
+      } else {
+        await tx`
+          INSERT INTO grip.payroll_charges
+            (tenant_id, year, name, rate_pct, exempt_amount, over_amount, up_to_amount, adds_to_wages, on_salary)
+          VALUES (${session.tenantId}, ${c.year}, ${c.name}, ${c.rate_pct}, ${c.exempt_amount},
+                  ${c.over_amount}, ${c.up_to_amount}, ${c.adds_to_wages}, ${c.on_salary})`;
+      }
+      await tx`SELECT grip.log_audit('payroll.rate_saved', 'tenant', ${session.tenantId},
+        ${tx.json({ name: c.name, year: c.year, rate: c.rate_pct })})`;
+    });
+    revalidatePath("/app/admin/payroll");
+    revalidatePath("/app/admin/overhead");
+  });
+}
+
+export async function removeCharge(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const id = uuid.safeParse(form.get("id"));
+  if (!id.success) return { error: "Check the form and try again." };
+  return runAction("staff.manage", async (session) => {
+    await inShop(session, async (tx) => {
+      await tx`DELETE FROM grip.payroll_charges WHERE id = ${id.data}`;
+      await tx`SELECT grip.log_audit('payroll.rate_removed', 'tenant', ${session.tenantId}, ${tx.json({ id: id.data })})`;
+    });
+    revalidatePath("/app/admin/payroll");
+    revalidatePath("/app/admin/overhead");
+  });
+}
+
+/** Give a year its own rows: a copy of an earlier year, or the Ontario figures. */
+export async function fillChargeYear(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({ source: z.union([z.literal("ontario"), yearField]), year: yearField })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const { source, year } = parsed.data;
+  return runAction("staff.manage", async (session) => {
+    await inShop(session, async (tx) => {
+      if (source === "ontario") {
+        await tx`SELECT grip.load_ontario_payroll_charges(${session.tenantId})`;
+      } else {
+        await tx`
+          INSERT INTO grip.payroll_charges
+            (tenant_id, year, name, rate_pct, exempt_amount, over_amount, up_to_amount, adds_to_wages, on_salary)
+          SELECT tenant_id, ${year}, name, rate_pct, exempt_amount, over_amount, up_to_amount, adds_to_wages, on_salary
+          FROM grip.payroll_charges WHERE year = ${source}
+          ON CONFLICT DO NOTHING`;
+      }
+    });
+    revalidatePath("/app/admin/payroll");
+    revalidatePath("/app/admin/overhead");
+  });
+}

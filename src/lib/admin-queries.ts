@@ -592,32 +592,3 @@ export function payTotals(session: Session, from: string, to: string) {
     FROM grip.report_pay(${from}::text::date, ${to}::text::date)
     GROUP BY employee_id`);
 }
-
-/**
- * Staff pay for the current month: earned so far, plus an estimate for the days
- * left. Hourly and straight time carry on at their last 28 days' average; salary
- * is known, so it runs at today's figure.
- */
-export async function monthPay(session: Session) {
-  const [row] = await inShop(session, (tx) => tx<{ to_date: string; projected: string }[]>`
-    WITH t AS (SELECT (now() AT TIME ZONE grip.shop_timezone())::date AS today),
-    m AS (
-      SELECT today, date_trunc('month', today::timestamp)::date AS first,
-             (date_trunc('month', today::timestamp) + interval '1 month')::date AS next
-      FROM t
-    ),
-    sofar AS (SELECT coalesce(sum(r.pay), 0) AS v FROM m, grip.report_pay(m.first, m.today + 1) r),
-    worked AS (
-      SELECT coalesce(sum(r.pay), 0) / 28 AS per_day
-      FROM m CROSS JOIN LATERAL grip.report_pay(m.today - 27, m.today + 1) r
-      JOIN grip.employees e ON e.id = r.employee_id AND e.is_active AND e.pay_type <> 'salary'
-    ),
-    salaried AS (
-      SELECT coalesce(sum(e.annual_salary), 0) / 12 / max(m.next - m.first) AS per_day
-      FROM m LEFT JOIN grip.employees e ON e.pay_type = 'salary' AND e.is_active
-    )
-    SELECT round(sofar.v, 2) AS to_date,
-           round(sofar.v + (worked.per_day + salaried.per_day) * (m.next - m.today - 1), 2) AS projected
-    FROM m, sofar, worked, salaried`);
-  return row;
-}

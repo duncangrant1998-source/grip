@@ -7,6 +7,7 @@ const TABS = [
   { href: "/app/admin", label: "Overview", exact: true },
   { href: "/app/admin/staff", label: "Staff" },
   { href: "/app/admin/pay", label: "Pay" },
+  { href: "/app/admin/payroll", label: "Payroll costs" },
   { href: "/app/admin/shifts", label: "Shifts" },
   { href: "/app/admin/timesheets", label: "Timesheets" },
   { href: "/app/admin/timeoff", label: "Time off" },
@@ -23,7 +24,7 @@ export function AdminNav() {
       items={TABS.map((t) => ({
         href: t.href,
         label: t.label,
-        active: t.exact ? path === t.href : path.startsWith(t.href),
+        active: t.exact ? path === t.href : path === t.href || path.startsWith(`${t.href}/`),
       }))}
     />
   );
