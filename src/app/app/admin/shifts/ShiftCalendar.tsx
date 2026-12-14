@@ -1,8 +1,11 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import type { ShiftRow, TimeOffRow } from "@/lib/admin-queries";
 import {
   addDays, addMonths, daysBetween, formatMinutes, startOfMonth, startOfWeek, weekdayIndex,
 } from "@/lib/dates";
+import { shiftGroups, workingCount } from "@/lib/staff-groups";
+import type { listStaff } from "@/lib/admin-queries";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const SHOWN = 6;
@@ -31,7 +34,7 @@ export function ShiftCalendar({
   today: string;
   shifts: ShiftRow[];
   timeOff: TimeOffRow[];
-  people: { id: string; full_name: string }[];
+  people: Awaited<ReturnType<typeof listStaff>>[number][];
 }) {
   const monthStart = startOfMonth(month);
   const gridStart = startOfWeek(monthStart);
@@ -39,6 +42,7 @@ export function ShiftCalendar({
   const gridEnd = addDays(startOfWeek(lastDay), 7);
   const days = Array.from({ length: daysBetween(gridStart, gridEnd) }, (_, i) => addDays(gridStart, i));
 
+  const groups = shiftGroups(people);
   const colour = new Map(people.map((p, i) => [p.id, PALETTE[i % PALETTE.length]]));
   const first = (name: string) => name.split(" ")[0];
 
@@ -58,6 +62,14 @@ export function ShiftCalendar({
             const inMonth = d.startsWith(monthStart.slice(0, 7));
             const list = shiftsBy.get(d) ?? [];
             const isToday = d === today;
+            // Categories with nobody working, from today on. A weekend with no shifts at all reads as closed.
+            const missing = inMonth && d >= today && (weekdayIndex(d) < 5 || list.length > 0)
+              ? groups.filter((g) => g.group !== "Other" && workingCount(g.members, d, shifts, timeOff) === 0)
+              : [];
+            // Category by category, so "+N more" never scrambles them.
+            const byGroup = groups.flatMap((g) =>
+              list.filter((s) => g.members.some((m) => m.id === s.employee_id)).map((s) => ({ ...s, group: g.group })),
+            );
             return (
               <div
                 key={d}
@@ -76,11 +88,14 @@ export function ShiftCalendar({
                   {list.length > 0 && <span className="text-[11px] text-steel">{list.length} working</span>}
                 </div>
                 <div className="space-y-1">
-                  {list.slice(0, SHOWN).map((s) => {
+                  {byGroup.slice(0, SHOWN).map((s, i) => {
                     const off = offOn(s.employee_id, d);
                     return (
+                      <Fragment key={s.id}>
+                      {s.group !== byGroup[i - 1]?.group && (
+                        <div className="px-1 pt-0.5 text-[10px] font-semibold uppercase tracking-wide text-steel">{s.group}</div>
+                      )}
                       <div
-                        key={s.id}
                         title={`${s.full_name}: ${formatMinutes(s.start_min)} – ${formatMinutes(s.end_min)}${off ? " (approved time off)" : ""}`}
                         className={`truncate rounded border px-1.5 py-0.5 text-[11px] leading-tight ${
                           off ? "border-slate-200 bg-white text-slate-400 line-through" : colour.get(s.employee_id) ?? PALETTE[0]
@@ -89,6 +104,7 @@ export function ShiftCalendar({
                         <span className="font-semibold">{first(s.full_name)}</span>{" "}
                         {formatMinutes(s.start_min).replace(":00", "")}–{formatMinutes(s.end_min).replace(":00", "")}
                       </div>
+                      </Fragment>
                     );
                   })}
                   {list.length > SHOWN && (
@@ -99,6 +115,11 @@ export function ShiftCalendar({
                       +{list.length - SHOWN} more
                     </Link>
                   )}
+                  {missing.length > 0 && (
+                    <div className="rounded bg-red-100 px-1.5 py-0.5 text-[11px] font-medium leading-tight text-red-800">
+                      No {missing.map((g) => g.group.toLowerCase()).join(", ")}
+                    </div>
+                  )}
                 </div>
               </div>
             );
@@ -107,10 +128,15 @@ export function ShiftCalendar({
       </div>
 
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-steel">
-        {people.map((p) => (
-          <span key={p.id} className="flex items-center gap-1.5">
-            <span className={`inline-block h-2.5 w-2.5 rounded-sm border ${colour.get(p.id)}`} />
-            {p.full_name}
+        {groups.filter((g) => g.members.length > 0).map(({ group, members }) => (
+          <span key={group} className="flex flex-wrap items-center gap-x-2">
+            <span className="font-semibold">{group}:</span>
+            {members.map((p) => (
+              <span key={p.id} className="flex items-center gap-1.5">
+                <span className={`inline-block h-2.5 w-2.5 rounded-sm border ${colour.get(p.id)}`} />
+                {p.full_name}
+              </span>
+            ))}
           </span>
         ))}
         <span className="flex items-center gap-1.5">

@@ -1,3 +1,4 @@
+import { staffGroup } from "@/lib/staff-groups";
 import "server-only";
 import { inShop } from "./auth";
 import type { Session } from "./session";
@@ -26,6 +27,17 @@ export function listStaff(session: Session) {
     FROM grip.employees e LEFT JOIN grip.users u ON u.id = e.user_id
     WHERE e.removed_at IS NULL
     ORDER BY e.is_active DESC, e.full_name`);
+}
+
+/**
+ * Which category each employee is listed under, removed staff included, so
+ * their past hours and requests still sit in the right place.
+ */
+export async function staffGroupIndex(session: Session) {
+  const rows = await inShop(session, (tx) => tx<{ id: string; role: Role | null; is_technician: boolean }[]>`
+    SELECT e.id, u.role, e.is_technician
+    FROM grip.employees e LEFT JOIN grip.users u ON u.id = e.user_id`);
+  return new Map(rows.map((r) => [r.id, staffGroup(r)]));
 }
 
 export type RemovedStaffRow = {

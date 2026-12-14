@@ -1,5 +1,6 @@
 import { requireDepartment } from "@/lib/auth";
-import { listAllTimeOff, listTimeOffToAnswer } from "@/lib/admin-queries";
+import { listAllTimeOff, listTimeOffToAnswer, staffGroupIndex } from "@/lib/admin-queries";
+import { GroupedBodies } from "@/components/GroupedBodies";
 import { card } from "@/components/ui";
 import { dateTime } from "@/lib/format";
 import { StatusPill, ToAnswer, whenText } from "../../time/TimeOff";
@@ -13,9 +14,10 @@ export const dynamic = "force-dynamic";
  */
 export default async function AdminTimeOffPage() {
   const session = await requireDepartment("admin");
-  const [all, waiting] = await Promise.all([
+  const [all, waiting, groupOf] = await Promise.all([
     listAllTimeOff(session),
     listTimeOffToAnswer(session, true),
+    staffGroupIndex(session),
   ]);
   const rest = all.filter((r) => r.status !== "pending");
 
@@ -26,7 +28,7 @@ export default async function AdminTimeOffPage() {
         <p className="text-sm text-steel">Requests from your staff, and how each was answered.</p>
       </div>
 
-      <ToAnswer rows={waiting} showTo />
+      <ToAnswer rows={waiting} showTo groupOf={groupOf} />
       {waiting.length === 0 && (
         <p className={`${card} px-5 py-4 text-sm text-steel`}>Nothing is waiting for an answer.</p>
       )}
@@ -43,9 +45,9 @@ export default async function AdminTimeOffPage() {
               <th className="px-5 py-2">Message</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
-            {rest.map((r) => (
-              <tr key={r.id} className="align-top">
+          <GroupedBodies rows={rest} employeeId={(r) => r.employee_id} groupOf={groupOf} columns={5}>
+            {(r) => (
+              <tr className="align-top">
                 <td className="px-5 py-3 font-medium">{r.full_name}</td>
                 <td className="px-3 py-3 whitespace-nowrap">{whenText(r)}</td>
                 <td className="px-3 py-3"><StatusPill status={r.status} /></td>
@@ -58,11 +60,13 @@ export default async function AdminTimeOffPage() {
                   {r.decision_note && <div className="text-xs">Reply: &ldquo;{r.decision_note}&rdquo;</div>}
                 </td>
               </tr>
-            ))}
-            {rest.length === 0 && (
-              <tr><td colSpan={5} className="px-5 py-8 text-center text-steel">No answered requests yet.</td></tr>
             )}
-          </tbody>
+          </GroupedBodies>
+          {rest.length === 0 && (
+            <tbody>
+              <tr><td colSpan={5} className="px-5 py-8 text-center text-steel">No answered requests yet.</td></tr>
+            </tbody>
+          )}
         </table>
       </section>
     </div>

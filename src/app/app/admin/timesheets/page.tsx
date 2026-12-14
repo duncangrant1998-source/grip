@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { requireDepartment } from "@/lib/auth";
-import { listEntries, listFlatRateLines, listJobTime, listStaff, shiftMinutesByPerson, whoIsOnClock } from "@/lib/admin-queries";
+import { listEntries, listFlatRateLines, listJobTime, listStaff, shiftMinutesByPerson, whoIsOnClock, staffGroupIndex } from "@/lib/admin-queries";
 import { getScheduleContext } from "@/lib/schedule-queries";
 import { addDays, formatDuration, formatShort, isDateString, startOfWeek } from "@/lib/dates";
 import { money } from "@/lib/format";
 import { ActionForm } from "@/components/ActionForm";
+import { GroupedBodies } from "@/components/GroupedBodies";
+import { shiftGroups } from "@/lib/staff-groups";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { btn, btnDanger, btnGhost, card, input, label } from "@/components/ui";
 import { deleteTimeEntry, saveTimeEntry } from "../actions";
@@ -26,6 +28,7 @@ export default async function TimesheetsPage({
   const who = /^[0-9a-f-]{36}$/i.test(sp.who ?? "") ? sp.who! : undefined;
   const flat = sp.mode === "flat";
   const jobsMode = sp.mode === "jobs";
+  const groupOf = await staffGroupIndex(session);
   const qs = (f: string, t: string) =>
     `from=${f}&to=${t}&mode=${flat ? "flat" : jobsMode ? "jobs" : "hourly"}${who ? `&who=${who}` : ""}`;
 
@@ -78,8 +81,8 @@ export default async function TimesheetsPage({
                 <th className="px-5 py-2 text-right">On jobs</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {[...by.entries()].map(([id, t]) => (
+            <GroupedBodies rows={[...by.entries()]} employeeId={([id]) => id} groupOf={groupOf} columns={5}>
+              {([id, t]) => (
                 <tr key={id}>
                   <td className="px-5 py-2.5 font-medium">{t.name}</td>
                   <td className="px-3 py-2.5 text-right tabular-nums">{t.jobs.size}</td>
@@ -87,11 +90,13 @@ export default async function TimesheetsPage({
                   <td className="px-3 py-2.5 text-right tabular-nums">{hrs(shift.get(id) ?? 0)}</td>
                   <td className="px-5 py-2.5 text-right tabular-nums">{pct(t.minutes, shift.get(id) ?? 0)}</td>
                 </tr>
-              ))}
-              {by.size === 0 && (
-                <tr><td colSpan={5} className="px-5 py-6 text-center text-steel">No job time was logged in this range.</td></tr>
               )}
-            </tbody>
+            </GroupedBodies>
+            {by.size === 0 && (
+              <tbody>
+                <tr><td colSpan={5} className="px-5 py-6 text-center text-steel">No job time was logged in this range.</td></tr>
+              </tbody>
+            )}
             {by.size > 0 && (
               <tfoot className="border-t border-slate-200 font-semibold">
                 <tr>
@@ -119,8 +124,8 @@ export default async function TimesheetsPage({
                 <th className="px-5 py-2 text-right">Time</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {rows.map((j) => (
+            <GroupedBodies rows={rows} employeeId={(j) => j.employee_id} groupOf={groupOf} columns={6}>
+              {(j) => (
                 <tr key={j.id}>
                   <td className="px-5 py-2.5 font-medium">{j.full_name}</td>
                   <td className="px-3 py-2.5 text-steel">{j.local_date}</td>
@@ -132,9 +137,13 @@ export default async function TimesheetsPage({
                   </td>
                   <td className="px-5 py-2.5 text-right tabular-nums">{formatDuration(j.minutes)}</td>
                 </tr>
-              ))}
-              {rows.length === 0 && <tr><td colSpan={6} className="px-5 py-6 text-center text-steel">Nothing here.</td></tr>}
-            </tbody>
+              )}
+            </GroupedBodies>
+            {rows.length === 0 && (
+              <tbody>
+                <tr><td colSpan={6} className="px-5 py-6 text-center text-steel">Nothing here.</td></tr>
+              </tbody>
+            )}
           </table>
         </section>
       </div>
@@ -184,8 +193,8 @@ export default async function TimesheetsPage({
                 <th className="px-5 py-2 text-right">Efficiency</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {[...by.entries()].map(([id, t]) => (
+            <GroupedBodies rows={[...by.entries()]} employeeId={([id]) => id} groupOf={groupOf} columns={5}>
+              {([id, t]) => (
                 <tr key={id}>
                   <td className="px-5 py-2.5 font-medium">{t.name}</td>
                   <td className="px-3 py-2.5 text-right tabular-nums">{t.jobs.size}</td>
@@ -193,11 +202,13 @@ export default async function TimesheetsPage({
                   <td className="px-3 py-2.5 text-right tabular-nums">{t.actual.toFixed(2)}</td>
                   <td className="px-5 py-2.5 text-right tabular-nums">{eff(t.billed, t.actual)}</td>
                 </tr>
-              ))}
-              {by.size === 0 && (
-                <tr><td colSpan={5} className="px-5 py-6 text-center text-steel">No flat-rate jobs were completed in this range.</td></tr>
               )}
-            </tbody>
+            </GroupedBodies>
+            {by.size === 0 && (
+              <tbody>
+                <tr><td colSpan={5} className="px-5 py-6 text-center text-steel">No flat-rate jobs were completed in this range.</td></tr>
+              </tbody>
+            )}
             {by.size > 0 && (
               <tfoot className="border-t border-slate-200 font-semibold">
                 <tr>
@@ -225,8 +236,8 @@ export default async function TimesheetsPage({
                 <th className="px-5 py-2 text-right">Actual</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {lines.map((l) => (
+            <GroupedBodies rows={lines} employeeId={(l) => l.employee_id} groupOf={groupOf} columns={6}>
+              {(l) => (
                 <tr key={l.id}>
                   <td className="px-5 py-2.5 font-medium">{l.full_name}</td>
                   <td className="px-3 py-2.5 text-steel">{l.done_date}</td>
@@ -237,9 +248,13 @@ export default async function TimesheetsPage({
                   <td className="px-3 py-2.5 text-right tabular-nums">{Number(l.billed_hours).toFixed(2)}</td>
                   <td className="px-5 py-2.5 text-right tabular-nums">{Number(l.actual_hours).toFixed(2)}</td>
                 </tr>
-              ))}
-              {lines.length === 0 && <tr><td colSpan={6} className="px-5 py-6 text-center text-steel">Nothing here.</td></tr>}
-            </tbody>
+              )}
+            </GroupedBodies>
+            {lines.length === 0 && (
+              <tbody>
+                <tr><td colSpan={6} className="px-5 py-6 text-center text-steel">Nothing here.</td></tr>
+              </tbody>
+            )}
           </table>
         </section>
         <p className="text-xs text-steel">
@@ -303,8 +318,8 @@ export default async function TimesheetsPage({
               <th className="px-5 py-2 text-right">Wage cost</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
-            {[...totals.entries()].map(([id, t]) => (
+          <GroupedBodies rows={[...totals.entries()]} employeeId={([id]) => id} groupOf={groupOf} columns={3}>
+            {([id, t]) => (
               <tr key={id}>
                 <td className="px-5 py-2.5 font-medium">
                   {t.name}{t.open && <span className="ml-2 text-xs font-normal text-emerald-700">on the clock</span>}
@@ -312,11 +327,13 @@ export default async function TimesheetsPage({
                 <td className="px-3 py-2.5 text-right tabular-nums">{(t.minutes / 60).toFixed(2)}</td>
                 <td className="px-5 py-2.5 text-right tabular-nums">{money(t.cost)}</td>
               </tr>
-            ))}
-            {totals.size === 0 && (
-              <tr><td colSpan={3} className="px-5 py-6 text-center text-steel">No time recorded in this range.</td></tr>
             )}
-          </tbody>
+          </GroupedBodies>
+          {totals.size === 0 && (
+            <tbody>
+              <tr><td colSpan={3} className="px-5 py-6 text-center text-steel">No time recorded in this range.</td></tr>
+            </tbody>
+          )}
           {totals.size > 0 && (
             <tfoot className="border-t border-slate-200 font-semibold">
               <tr>
@@ -342,8 +359,8 @@ export default async function TimesheetsPage({
               <th className="px-5 py-2">Job / note</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
-            {entries.map((e) => (
+          <GroupedBodies rows={entries} employeeId={(e) => e.employee_id} groupOf={groupOf} columns={6}>
+            {(e) => (
               <tr key={e.id} className="align-top">
                 <td className="px-5 py-2.5 font-medium">{e.full_name}</td>
                 <td className="px-3 py-2.5 text-steel">{e.local_date}</td>
@@ -374,11 +391,13 @@ export default async function TimesheetsPage({
                   </details>
                 </td>
               </tr>
-            ))}
-            {entries.length === 0 && (
-              <tr><td colSpan={6} className="px-5 py-6 text-center text-steel">Nothing here.</td></tr>
             )}
-          </tbody>
+          </GroupedBodies>
+          {entries.length === 0 && (
+            <tbody>
+              <tr><td colSpan={6} className="px-5 py-6 text-center text-steel">Nothing here.</td></tr>
+            </tbody>
+          )}
         </table>
       </section>
 
@@ -388,7 +407,7 @@ export default async function TimesheetsPage({
           <div>
             <label className={label} htmlFor="a-who">Person</label>
             <select id="a-who" name="employee_id" required className={input}>
-              {staff.filter((s) => s.is_active).map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}
+              <StaffOptions staff={staff.filter((s) => s.is_active)} />
             </select>
           </div>
           <div>
@@ -416,11 +435,26 @@ export default async function TimesheetsPage({
   );
 }
 
+type Staff = Awaited<ReturnType<typeof listStaff>>[number][];
+
+/** The person pickers, split into the same categories as the lists. */
+function StaffOptions({ staff }: { staff: Staff }) {
+  return (
+    <>
+      {shiftGroups(staff).filter((g) => g.members.length > 0).map(({ group, members }) => (
+        <optgroup key={group} label={group}>
+          {members.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}
+        </optgroup>
+      ))}
+    </>
+  );
+}
+
 function TimesheetFilters({
   from, to, who, mode, staff,
 }: {
   from: string; to: string; who?: string; mode: "hourly" | "flat" | "jobs";
-  staff: { id: string; full_name: string }[];
+  staff: Staff;
 }) {
   return (
     <form className="flex flex-wrap items-end gap-3">
@@ -444,7 +478,7 @@ function TimesheetFilters({
         <label className={label} htmlFor="who">Person</label>
         <select id="who" name="who" defaultValue={who ?? ""} className={input}>
           <option value="">Everyone</option>
-          {staff.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}
+          <StaffOptions staff={staff} />
         </select>
       </div>
       <button className={btn}>Show</button>

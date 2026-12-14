@@ -3,6 +3,7 @@ import { ClickRow } from "@/components/ClickRow";
 import { requireDepartment } from "@/lib/auth";
 import { listRemovedStaff, listStaff } from "@/lib/admin-queries";
 import { ROLE_LABELS } from "@/lib/permissions";
+import { groupStaff, STAFF_SORTS, type StaffSort } from "@/lib/staff-groups";
 import { dateTime, money } from "@/lib/format";
 import { ActionForm } from "@/components/ActionForm";
 import { ConfirmButton } from "@/components/ConfirmButton";
@@ -15,11 +16,23 @@ export const dynamic = "force-dynamic";
 export default async function StaffPage({
   searchParams,
 }: {
-  searchParams: Promise<{ removed?: string; shifts?: string; bookings?: string }>;
+  searchParams: Promise<{ removed?: string; shifts?: string; bookings?: string; sort?: string; dir?: string }>;
 }) {
   const session = await requireDepartment("admin");
   const sp = await searchParams;
   const [staff, removed] = await Promise.all([listStaff(session), listRemovedStaff(session)]);
+  const sort = STAFF_SORTS.find((k) => k === sp.sort);
+  const desc = sp.dir === "desc";
+  const groups = groupStaff(staff, sort, desc);
+
+  const heading = (key: StaffSort, text: string, className = "px-4 py-3") => (
+    <th className={className} aria-sort={sort === key ? (desc ? "descending" : "ascending") : undefined}>
+      <Link href={`/app/admin/staff?sort=${key}&dir=${sort === key && !desc ? "desc" : "asc"}`} className="hover:text-ink">
+        {text}
+        {sort === key && <span aria-hidden="true"> {desc ? "↓" : "↑"}</span>}
+      </Link>
+    </th>
+  );
 
   return (
     <div className="space-y-6">
@@ -38,82 +51,89 @@ export default async function StaffPage({
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-steel">
             <tr>
-              <th className="px-4 py-3">Name</th>
-              <th className="px-4 py-3">Roles</th>
-              <th className="px-4 py-3">Sign-in</th>
-              <th className="px-3 py-3 text-right">Pay / hr</th>
-              <th className="px-4 py-3">Status</th>
+              {heading("name", "Name")}
+              {heading("roles", "Roles")}
+              {heading("signin", "Sign-in")}
+              {heading("pay", "Pay / hr", "px-3 py-3 text-right")}
+              {heading("status", "Status")}
               <th className="px-4 py-3" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
-            {staff.map((s) => (
-              <ClickRow key={s.id} href={`/app/admin/staff/${s.id}`} className={s.is_active ? "" : "opacity-55"}>
-                <td className="px-4 py-3">
-                  <Link href={`/app/admin/staff/${s.id}`} className="font-medium hover:underline">{s.full_name}</Link>
-                  <div className="text-xs text-steel">{s.job_title}</div>
-                </td>
-                <td className="px-4 py-3 text-steel">
-                  {s.user_id && s.role ? (
-                    <RolesMenu
-                      employeeId={s.id}
-                      userId={s.user_id}
-                      role={s.role}
-                      extraRoles={s.extra_roles}
-                      isActive={s.login_active ?? true}
-                      isShopOwner={s.is_shop_owner}
-                    />
-                  ) : (
-                    "—"
-                  )}
-                  {s.is_technician && <span className="ml-2 rounded bg-violet-50 px-1.5 py-0.5 text-[11px] text-violet-700">technician</span>}
-                </td>
-                <td className="px-4 py-3 text-steel">
-                  {s.email ? (
-                    <>
-                      {s.email}
-                      {s.login_active === false && <span className="ml-2 text-xs text-red-700">disabled</span>}
-                    </>
-                  ) : (
-                    <span className="text-xs">no login</span>
-                  )}
-                </td>
-                <td className="px-3 py-3 text-right tabular-nums">{money(s.hourly_rate)}</td>
-                <td className="px-4 py-3 text-xs">
-                  {!s.is_active ? <span className="text-steel">inactive</span>
-                    : s.on_clock ? <span className="font-medium text-emerald-700">on the clock</span>
-                    : <span className="text-steel">off</span>}
-                </td>
-                <td className="px-4 py-3 text-right">
-                  {s.user_id !== session.userId && !s.is_shop_owner && (
-                    <ActionForm action={removeStaff} className="inline-block">
-                      <input type="hidden" name="id" value={s.id} />
-                      <ConfirmButton
-                        label="Remove"
-                        title="Are you sure?"
-                        confirmLabel="Yes, remove"
-                        noteField={{ name: "note", label: "Reason (optional, kept on their record)", placeholder: "e.g. Left the shop" }}
-                        message={
-                          <>
-                            <p>
-                              <strong className="text-ink">{s.full_name}</strong> will be removed from staff.
-                              {s.email && " Their login is closed for good and the email address is freed up."}
-                            </p>
-                            <ul className="mt-2 list-disc space-y-1 pl-5">
-                              <li>Their record stays on file: pay, hours worked and everything they did.</li>
-                              <li>Their upcoming shifts are cleared{s.on_clock ? " and they are clocked out now" : ""}.</li>
-                              <li>Upcoming bookings assigned to them are left unassigned.</li>
-                            </ul>
-                            <p className="mt-2">This can&apos;t be undone.</p>
-                          </>
-                        }
+          {groups.map(({ group, members }) => (
+            <tbody key={group} className="divide-y divide-slate-100 border-t border-slate-200">
+              <tr className="bg-slate-100">
+                <th colSpan={6} scope="colgroup" className="px-4 py-2 text-left text-sm font-semibold text-ink">
+                  {group} <span className="font-normal text-steel">({members.length})</span>
+                </th>
+              </tr>
+              {members.map((s) => (
+                <ClickRow key={s.id} href={`/app/admin/staff/${s.id}`} className={s.is_active ? "" : "opacity-55"}>
+                  <td className="px-4 py-3">
+                    <Link href={`/app/admin/staff/${s.id}`} className="font-medium hover:underline">{s.full_name}</Link>
+                    <div className="text-xs text-steel">{s.job_title}</div>
+                  </td>
+                  <td className="px-4 py-3 text-steel">
+                    {s.user_id && s.role ? (
+                      <RolesMenu
+                        employeeId={s.id}
+                        userId={s.user_id}
+                        role={s.role}
+                        extraRoles={s.extra_roles}
+                        isActive={s.login_active ?? true}
+                        isShopOwner={s.is_shop_owner}
                       />
-                    </ActionForm>
-                  )}
-                </td>
-              </ClickRow>
-            ))}
-          </tbody>
+                    ) : (
+                      "—"
+                    )}
+                    {s.is_technician && <span className="ml-2 rounded bg-violet-50 px-1.5 py-0.5 text-[11px] text-violet-700">technician</span>}
+                  </td>
+                  <td className="px-4 py-3 text-steel">
+                    {s.email ? (
+                      <>
+                        {s.email}
+                        {s.login_active === false && <span className="ml-2 text-xs text-red-700">disabled</span>}
+                      </>
+                    ) : (
+                      <span className="text-xs">no login</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-3 text-right tabular-nums">{money(s.hourly_rate)}</td>
+                  <td className="px-4 py-3 text-xs">
+                    {!s.is_active ? <span className="text-steel">inactive</span>
+                      : s.on_clock ? <span className="font-medium text-emerald-700">on the clock</span>
+                      : <span className="text-steel">off</span>}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    {s.user_id !== session.userId && !s.is_shop_owner && (
+                      <ActionForm action={removeStaff} className="inline-block">
+                        <input type="hidden" name="id" value={s.id} />
+                        <ConfirmButton
+                          label="Remove"
+                          title="Are you sure?"
+                          confirmLabel="Yes, remove"
+                          noteField={{ name: "note", label: "Reason (optional, kept on their record)", placeholder: "e.g. Left the shop" }}
+                          message={
+                            <>
+                              <p>
+                                <strong className="text-ink">{s.full_name}</strong> will be removed from staff.
+                                {s.email && " Their login is closed for good and the email address is freed up."}
+                              </p>
+                              <ul className="mt-2 list-disc space-y-1 pl-5">
+                                <li>Their record stays on file: pay, hours worked and everything they did.</li>
+                                <li>Their upcoming shifts are cleared{s.on_clock ? " and they are clocked out now" : ""}.</li>
+                                <li>Upcoming bookings assigned to them are left unassigned.</li>
+                              </ul>
+                              <p className="mt-2">This can&apos;t be undone.</p>
+                            </>
+                          }
+                        />
+                      </ActionForm>
+                    )}
+                  </td>
+                </ClickRow>
+              ))}
+            </tbody>
+          ))}
         </table>
       </div>
 

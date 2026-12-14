@@ -8,6 +8,7 @@ import {
 } from "@/lib/dates";
 import { ActionForm } from "@/components/ActionForm";
 import { btn, btnGhost, card, input, label } from "@/components/ui";
+import { shiftGroups, workingCount } from "@/lib/staff-groups";
 import { addShiftOnDay, addShifts, deleteShift } from "../actions";
 import { ShiftCalendar } from "./ShiftCalendar";
 
@@ -18,7 +19,9 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 export default async function ShiftsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; week?: string; month?: string; start?: string; end?: string }>;
+  searchParams: Promise<{
+    view?: string; week?: string; month?: string; start?: string; end?: string; sort?: string; dir?: string;
+  }>;
 }) {
   const session = await requireDepartment("admin");
   const ctx = await getScheduleContext(session);
@@ -97,7 +100,38 @@ export default async function ShiftsPage({
     timeOff.find((r) => r.employee_id === empId && r.from_date <= d && d <= r.to_date);
   const hoursFor = (empId: string) =>
     shifts.filter((s) => s.employee_id === empId).reduce((a, s) => a + (s.end_min - s.start_min), 0) / 60;
+  
+  // Sorting happens inside each category: by name, by weekly hours, or by when someone starts on a day.
+  const sort = sp.sort === "name" || sp.sort === "hours" || days.includes(sp.sort ?? "") ? sp.sort! : undefined;
+  const desc = sp.dir === "desc";
+  const sortQs = sort ? `&sort=${sort}&dir=${desc ? "desc" : "asc"}` : "";
   const week = (w: string) => `/app/admin/shifts?view=week&week=${w}${hoursQs}`;
+
+  type Person = (typeof people)[number];
+  const sortValue = (p: Person) => {
+    if (sort === "hours") return hoursFor(p.id);
+    // Nobody scheduled that day sorts after everyone who is.
+    return Math.min(24 * 60, ...cell(p.id, sort!).map((s) => s.start_min));
+  };
+  const ordered = sort
+    ? [...people].sort((a, b) => {
+        const by = sort === "name" ? a.full_name.localeCompare(b.full_name) : sortValue(a) - sortValue(b);
+        return (desc ? -by : by) || a.full_name.localeCompare(b.full_name);
+      })
+    : people;
+  const groups = shiftGroups(ordered);
+
+  const sortLink = (key: string, children: React.ReactNode) => (
+    <Link
+      href={`${week(weekStart)}&sort=${key}&dir=${sort === key && !desc ? "desc" : "asc"}`}
+      className="hover:text-ink"
+    >
+      {children}
+      {sort === key && <span aria-hidden="true"> {desc ? "↓" : "↑"}</span>}
+    </Link>
+  );
+  // A weekend day with nobody on at all reads as closed, not as a gap.
+  const isGapDay = (d: string, i: number) => i < 5 || shifts.some((s) => s.local_date === d);
 
   return (
     <div className="space-y-6">
@@ -110,9 +144,9 @@ export default async function ShiftsPage({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {toggle}
-          <Link href={week(addDays(weekStart, -7))} className={btnGhost}>← Previous</Link>
-          <Link href={week(startOfWeek(ctx.today))} className={btnGhost}>This week</Link>
-          <Link href={week(addDays(weekStart, 7))} className={btnGhost}>Next →</Link>
+          <Link href={week(addDays(weekStart, -7)) + sortQs} className={btnGhost}>← Previous</Link>
+          <Link href={week(startOfWeek(ctx.today)) + sortQs} className={btnGhost}>This week</Link>
+          <Link href={week(addDays(weekStart, 7)) + sortQs} className={btnGhost}>Next →</Link>
         </div>
       </div>
 
@@ -120,6 +154,8 @@ export default async function ShiftsPage({
       <form className="flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3">
         <input type="hidden" name="view" value="week" />
         <input type="hidden" name="week" value={weekStart} />
+        {sort && <input type="hidden" name="sort" value={sort} />}
+        {sort && <input type="hidden" name="dir" value={desc ? "desc" : "asc"} />}
         <div className="text-sm">
           <span className="font-medium">Click a day to schedule someone</span>
           <span className="text-steel"> — each click adds a shift of</span>
@@ -139,71 +175,93 @@ export default async function ShiftsPage({
         <table className="w-full min-w-[860px] text-sm">
           <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-steel">
             <tr>
-              <th className="px-4 py-3">Staff</th>
+              <th className="px-4 py-3">{sortLink("name", "Staff")}</th>
               {days.map((d) => (
                 <th key={d} className={`px-2 py-3 ${d === ctx.today ? "text-shop" : ""}`}>
-                  {formatDayName(d)} <span className="font-normal">{formatMonthDay(d)}</span>
+                  {sortLink(d, <>{formatDayName(d)} <span className="font-normal">{formatMonthDay(d)}</span></>)}
                 </th>
               ))}
-              <th className="px-3 py-3 text-right">Hours</th>
+              <th className="px-3 py-3 text-right">{sortLink("hours", "Hours")}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
-            {people.map((p) => (
-              <tr key={p.id} className="align-top">
-                <td className="px-4 py-3 font-medium">
-                  {p.full_name}
-                  <div className="text-xs font-normal text-steel">{p.job_title}</div>
-                </td>
-                {days.map((d) => {
-                  const here = cell(p.id, d);
-                  const off = offOn(p.id, d);
+          {groups.map(({ group, members }) => (
+            <tbody key={group} className="divide-y divide-slate-100 border-t border-slate-200">
+              <tr className="bg-slate-100">
+                <th scope="rowgroup" className="px-4 py-2 text-left font-semibold">
+                  {group} <span className="font-normal text-steel">({members.length})</span>
+                </th>
+                {days.map((d, i) => {
+                  const on = workingCount(members, d, shifts, timeOff);
                   return (
-                    <td key={d} className={`px-2 py-2 ${d === ctx.today ? "bg-orange-50/50" : ""}`}>
-                      {off && (
-                        <div
-                          title={off.status === "approved" ? "Approved time off" : "Time off requested, waiting for an answer"}
-                          className={`mb-1 rounded px-1.5 py-1 text-[11px] font-medium ${
-                            off.status === "approved"
-                              ? "bg-slate-800 text-white"
-                              : "border border-dashed border-amber-400 bg-amber-50 text-amber-900"
-                          }`}
-                        >
-                          {off.status === "approved" ? "Time off" : "Time off — asked"}
-                        </div>
+                    <td key={d} className="px-2 py-2 text-xs">
+                      {on > 0 ? (
+                        <span className="font-medium text-emerald-700">{on} on</span>
+                      ) : isGapDay(d, i) ? (
+                        <span className="rounded bg-red-100 px-1.5 py-0.5 font-medium text-red-800">No one on</span>
+                      ) : (
+                        <span className="text-steel">—</span>
                       )}
-                      {here.map((s) => (
-                        <div key={s.id} className="mb-1 flex items-center justify-between gap-1 rounded bg-blue-50 px-1.5 py-1 text-xs text-blue-900">
-                          <span>{formatMinutes(s.start_min)}–{formatMinutes(s.end_min)}</span>
-                          <ActionForm action={deleteShift}>
-                            <input type="hidden" name="id" value={s.id} />
-                            <button aria-label="Remove shift" className="text-blue-400 hover:text-red-600">×</button>
-                          </ActionForm>
-                        </div>
-                      ))}
-                      {/* One click: a shift for this person on this day. */}
-                      <ActionForm action={addShiftOnDay}>
-                        <input type="hidden" name="employee_id" value={p.id} />
-                        <input type="hidden" name="date" value={d} />
-                        <input type="hidden" name="start" value={defStart} />
-                        <input type="hidden" name="end" value={defEnd} />
-                        <button
-                          aria-label={`Schedule ${p.full_name} on ${formatDayName(d)} ${formatMonthDay(d)}`}
-                          title={`Add ${formatMinutes(Number(defStart.slice(0, 2)) * 60 + Number(defStart.slice(3)))}–${formatMinutes(Number(defEnd.slice(0, 2)) * 60 + Number(defEnd.slice(3)))}`}
-                          className={`w-full rounded border border-dashed py-1 text-xs text-slate-300 transition hover:border-shop hover:bg-orange-50 hover:text-shop ${
-                            here.length > 0 ? "border-transparent" : "border-slate-200"
-                          }`}
-                        >
-                          +
-                        </button>
-                      </ActionForm>
                     </td>
                   );
                 })}
-                <td className="px-3 py-3 text-right tabular-nums text-steel">{hoursFor(p.id) ? hoursFor(p.id).toFixed(1) : "—"}</td>
+                <td />
               </tr>
-            ))}
-          </tbody>
+              {members.map((p) => (
+                <tr key={p.id} className="align-top">
+                  <td className="px-4 py-3 font-medium">
+                    {p.full_name}
+                    <div className="text-xs font-normal text-steel">{p.job_title}</div>
+                  </td>
+                  {days.map((d) => {
+                    const here = cell(p.id, d);
+                    const off = offOn(p.id, d);
+                    return (
+                      <td key={d} className={`px-2 py-2 ${d === ctx.today ? "bg-orange-50/50" : ""}`}>
+                        {off && (
+                          <div
+                            title={off.status === "approved" ? "Approved time off" : "Time off requested, waiting for an answer"}
+                            className={`mb-1 rounded px-1.5 py-1 text-[11px] font-medium ${
+                              off.status === "approved"
+                                ? "bg-slate-800 text-white"
+                                : "border border-dashed border-amber-400 bg-amber-50 text-amber-900"
+                            }`}
+                          >
+                            {off.status === "approved" ? "Time off" : "Time off — asked"}
+                          </div>
+                        )}
+                        {here.map((s) => (
+                          <div key={s.id} className="mb-1 flex items-center justify-between gap-1 rounded bg-blue-50 px-1.5 py-1 text-xs text-blue-900">
+                            <span>{formatMinutes(s.start_min)}–{formatMinutes(s.end_min)}</span>
+                            <ActionForm action={deleteShift}>
+                              <input type="hidden" name="id" value={s.id} />
+                              <button aria-label="Remove shift" className="text-blue-400 hover:text-red-600">×</button>
+                            </ActionForm>
+                          </div>
+                        ))}
+                        {/* One click: a shift for this person on this day. */}
+                        <ActionForm action={addShiftOnDay}>
+                          <input type="hidden" name="employee_id" value={p.id} />
+                          <input type="hidden" name="date" value={d} />
+                          <input type="hidden" name="start" value={defStart} />
+                          <input type="hidden" name="end" value={defEnd} />
+                          <button
+                            aria-label={`Schedule ${p.full_name} on ${formatDayName(d)} ${formatMonthDay(d)}`}
+                            title={`Add ${formatMinutes(Number(defStart.slice(0, 2)) * 60 + Number(defStart.slice(3)))}–${formatMinutes(Number(defEnd.slice(0, 2)) * 60 + Number(defEnd.slice(3)))}`}
+                            className={`w-full rounded border border-dashed py-1 text-xs text-slate-300 transition hover:border-shop hover:bg-orange-50 hover:text-shop ${
+                              here.length > 0 ? "border-transparent" : "border-slate-200"
+                            }`}
+                          >
+                            +
+                          </button>
+                        </ActionForm>
+                      </td>
+                    );
+                  })}
+                  <td className="px-3 py-3 text-right tabular-nums text-steel">{hoursFor(p.id) ? hoursFor(p.id).toFixed(1) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
         </table>
       </div>
 
@@ -215,7 +273,11 @@ export default async function ShiftsPage({
             <div className="sm:col-span-2">
               <label className={label} htmlFor="emp">Who</label>
               <select id="emp" name="employee_id" required className={`${input} w-full`}>
-                {people.map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+                {shiftGroups(people).filter((g) => g.members.length > 0).map(({ group, members }) => (
+                  <optgroup key={group} label={group}>
+                    {members.map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+                  </optgroup>
+                ))}
               </select>
             </div>
             <div className="sm:col-span-1">
