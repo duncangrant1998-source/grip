@@ -4,10 +4,10 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   serverExternalPackages: ["postgres", "@node-rs/argon2"],
   experimental: {
-    // Default is 1 MB, which a ~1 MB logo file would blow past once
-    // multipart overhead and base64 are accounted for (uploadLogo in
-    // src/app/app/shop/actions.ts caps the file itself at 1 MB).
-    serverActions: { bodySizeLimit: "2mb" },
+    // Default is 1 MB. Check-in photos are shrunk in the browser first, but one
+    // it can't shrink may be up to 3.5 MB (src/lib/photo.ts). Vercel itself
+    // refuses request bodies over 4.5 MB, so don't raise this past that.
+    serverActions: { bodySizeLimit: "4mb" },
   },
 };
 

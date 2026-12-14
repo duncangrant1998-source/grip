@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { PHOTO_MAX_UPLOAD_BYTES } from "@/lib/photo";
 import { setWorkOrderPartQty } from "@/lib/line-qty";
 import { inShop } from "@/lib/auth";
 import { runAction, redirect, type ActionState } from "@/lib/action";
@@ -333,7 +334,6 @@ export async function setLabourLineWarranty(_prev: ActionState, form: FormData):
 // --- vehicle check-in photos -----------------------------------------------------
 
 const CHECKIN_PHOTO_MIME = new Set(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"]);
-const MAX_CHECKIN_PHOTO_BYTES = 8_000_000;
 
 export async function uploadCheckinPhoto(_prev: ActionState, form: FormData): Promise<ActionState> {
   const work_order_id = String(form.get("work_order_id") ?? "");
@@ -345,7 +345,7 @@ export async function uploadCheckinPhoto(_prev: ActionState, form: FormData): Pr
   const file = form.get("photo");
   if (!(file instanceof File) || file.size === 0) return { error: "Choose a photo to upload." };
   if (!CHECKIN_PHOTO_MIME.has(file.type)) return { error: "Upload a JPEG, PNG, WebP or HEIC photo." };
-  if (file.size > MAX_CHECKIN_PHOTO_BYTES) return { error: "That photo is too large — keep it under 8 MB." };
+  if (file.size > PHOTO_MAX_UPLOAD_BYTES) return { error: "That photo is too large to upload. Try a smaller one." };
 
   const buf = Buffer.from(await file.arrayBuffer());
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useRef } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import type { ActionState } from "@/lib/action";
 
 type Action = (prev: ActionState, form: FormData) => Promise<ActionState>;
@@ -20,6 +20,7 @@ export function ActionForm({
   className,
   keepAfterSuccess = false,
   id,
+  prepare,
 }: {
   action: Action;
   children: React.ReactNode;
@@ -27,9 +28,15 @@ export function ActionForm({
   keepAfterSuccess?: boolean;
   /** Lets a button elsewhere on the page submit this form. */
   id?: string;
+  /** Changes the data in the browser before it is sent. A thrown Error's message is shown in the form. */
+  prepare?: (data: FormData) => Promise<FormData>;
 }) {
   const [state, dispatch, pending] = useActionState(action, {} as ActionState);
   const ref = useRef<HTMLFormElement>(null);
+  const [preparing, setPreparing] = useState(false);
+  const [prepareError, setPrepareError] = useState<string>();
+  const busy = pending || preparing;
+  const error = prepareError ?? state.error;
 
   useEffect(() => {
     if (state.ok && !keepAfterSuccess) ref.current?.reset();
@@ -46,7 +53,7 @@ export function ActionForm({
       id={id}
       onSubmit={(e) => {
         e.preventDefault();
-        if (pending) return;
+        if (busy) return;
         const form = e.currentTarget;
         // Include the clicked submit button's name/value, as a native submit would.
         let data: FormData;
@@ -55,15 +62,24 @@ export function ActionForm({
         } catch {
           data = new FormData(form);
         }
-        startTransition(() => dispatch(data));
+        setPrepareError(undefined);
+        if (!prepare) {
+          startTransition(() => dispatch(data));
+          return;
+        }
+        setPreparing(true);
+        prepare(data)
+          .then((ready) => startTransition(() => dispatch(ready)))
+          .catch((err: Error) => setPrepareError(err.message))
+          .finally(() => setPreparing(false));
       }}
-      aria-busy={pending}
-      className={`${className ?? ""} ${pending ? "pointer-events-none opacity-60" : ""}`}
+      aria-busy={busy}
+      className={`${className ?? ""} ${busy ? "pointer-events-none opacity-60" : ""}`}
     >
       {children}
-      {state.error && (
+      {error && (
         <p role="alert" className="mt-2 w-full rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-          {state.error}
+          {error}
         </p>
       )}
     </form>

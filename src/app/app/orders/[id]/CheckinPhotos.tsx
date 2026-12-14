@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { CheckinPhoto } from "@/lib/queries";
+import { shrinkPhotoField } from "@/lib/photo";
 import { ActionForm } from "@/components/ActionForm";
 import { card, btn, btnDanger, btnGhost, input, label } from "@/components/ui";
 import { removeCheckinPhoto, uploadCheckinPhoto } from "../actions";
@@ -78,6 +79,7 @@ export function CheckinPhotos({
       {open && editable && (
         <ActionForm
           action={uploadCheckinPhoto}
+          prepare={(data) => shrinkPhotoField(data, "photo")}
           className="mt-3 space-y-3 border-t border-slate-100 pt-3"
         >
           <input type="hidden" name="work_order_id" value={orderId} />
