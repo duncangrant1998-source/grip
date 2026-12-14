@@ -4,13 +4,13 @@ import { usePathname } from "next/navigation";
 import { SideNavList } from "@/components/SideNavList";
 
 const TABS = [
+  { href: "/app/parts/incoming", label: "Incoming Work Orders" },
+  { href: "/app/parts/open", label: "Open Work Orders" },
+  { href: "/app/parts/orders", label: "Purchase Orders" },
   { href: "/app/parts", label: "Inventory", exact: true },
-  { href: "/app/parts/open", label: "Open work orders" },
-  { href: "/app/parts/incoming", label: "Incoming work orders" },
-  { href: "/app/parts/reorder", label: "Reorder" },
-  { href: "/app/parts/orders", label: "Purchase orders" },
-  { href: "/app/parts/sales", label: "Counter sales" },
   { href: "/app/parts/suppliers", label: "Suppliers" },
+  { href: "/app/parts/reorder", label: "Re-Order" },
+  { href: "/app/parts/sales", label: "Counter Sales" },
 ];
 
 export function PartsNav() {
