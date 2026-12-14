@@ -110,7 +110,8 @@ export default async function InventoryPage({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Inventory</h1>
         {canEdit && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/app/parts/import" className={btnGhost}>Import / Export</Link>
             <Link href={href({ panel: sp.panel === "add" ? null : "add" })} className={btn}>
               {sp.panel === "add" ? "Close" : "Add a part"}
             </Link>
@@ -314,7 +315,7 @@ export default async function InventoryPage({
                 <tr><td colSpan={colSpan} className="px-4 py-10 text-center text-steel">
                   {q || cat || view !== "all"
                     ? "No parts match."
-                    : canEdit ? "No parts yet — use Add a part above." : "No parts yet."}
+                    : canEdit ? "No parts yet. Use Add a part or Import / Export above." : "No parts yet."}
                 </td></tr>
               )}
             </tbody>
