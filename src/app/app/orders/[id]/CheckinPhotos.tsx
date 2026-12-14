@@ -31,8 +31,8 @@ export function CheckinPhotos({
 
   return (
     <section className={`${card} p-5`}>
-      <div className="flex items-center justify-between">
-        <h2 className="font-semibold">Vehicle check-in photos</h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-semibold">Check-in photos</h2>
         {editable && (
           <button type="button" className={btnGhost} onClick={() => setOpen((o) => !o)}>
             {open ? "Close" : photos.length > 0 ? "Add another" : "Add photos"}
@@ -40,11 +40,11 @@ export function CheckinPhotos({
         )}
       </div>
       <p className="mt-1 text-xs text-steel">
-        A walk-around of all four sides at drop-off, with notes on any existing damage.
+        All four sides at drop-off, with notes on existing damage.
       </p>
 
       {photos.length > 0 && (
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="mt-3 grid grid-cols-3 gap-2">
           {photos.map((p) => (
             <div key={p.id} className="group relative">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -53,7 +53,7 @@ export function CheckinPhotos({
                 alt={p.position}
                 className="aspect-square w-full rounded-md border border-slate-200 object-cover"
               />
-              <div className="mt-1 text-xs">
+              <div className="mt-1 break-words text-xs">
                 <div className="font-medium capitalize">{p.position}</div>
                 {p.note && <div className="text-steel">{p.note}</div>}
                 <div className="text-steel">{p.created_by ?? "Unknown"}</div>
@@ -78,7 +78,7 @@ export function CheckinPhotos({
       {open && editable && (
         <ActionForm
           action={uploadCheckinPhoto}
-          className="mt-4 grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:grid-cols-[10rem_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
+          className="mt-3 space-y-3 border-t border-slate-100 pt-3"
         >
           <input type="hidden" name="work_order_id" value={orderId} />
           <div>
@@ -98,7 +98,7 @@ export function CheckinPhotos({
               required
               className={`${input} h-10 w-full file:mr-3 file:cursor-pointer file:rounded file:border-0 file:bg-slate-100 file:px-3 file:py-1 file:text-xs file:font-medium file:text-ink hover:file:bg-slate-200`} />
           </div>
-          <button className={`${btn} h-10`}>Add</button>
+          <button className={`${btn} h-10 w-full`}>Add Photo</button>
         </ActionForm>
       )}
     </section>

@@ -244,10 +244,6 @@ export default async function WorkOrderPage({
         />
       )}
 
-      {(mayCheckin || photos.length > 0) && (
-        <CheckinPhotos orderId={order.id} photos={photos} editable={mayCheckin} />
-      )}
-
       <DetailsEditor
         orderId={order.id} concern={order.concern} mileage={order.mileage_in} editable={mayDetails}
       />
@@ -487,6 +483,32 @@ export default async function WorkOrderPage({
         </div>
 
         <aside className="space-y-6 xl:sticky xl:top-4">
+      {/* The invoice total stays first in this column: add new side cards below it. */}
+      {/* Totals --------------------------------------------------------------- */}
+      <section className={`${card} p-5 text-sm`}>
+        <Row label="Labour" value={money(order.labour_subtotal)} />
+        <Row label="Parts" value={money(order.parts_subtotal)} />
+        <Row label="Subtotal" value={money(order.subtotal)} strong />
+        {taxes.map((t) => (
+          <Row key={t.component_name} label={`${t.component_name} ${bpsToPercent(t.rate_bps)}`} value={money(t.amount)} muted />
+        ))}
+        {taxes.length === 0 && (
+          <Row
+            label={order.exempt_reason
+              ? `No HST — ${EXEMPT_REASON_LABELS[order.exempt_reason] ?? order.exempt_reason}`
+              : "No HST — reason not recorded"}
+            value={money(0)} muted
+          />
+        )}
+        <div className="mt-2 border-t border-slate-200 pt-2">
+          <Row label="Total" value={money(order.total)} strong large />
+        </div>
+      </section>
+
+      {(mayCheckin || photos.length > 0) && (
+        <CheckinPhotos orderId={order.id} photos={photos} editable={mayCheckin} />
+      )}
+
       <ClientMessagingPanel
         session={session} workOrderId={order.id} orderStatus={order.status}
         customerEmail={order.customer_email} customerPhone={order.customer_phone}
@@ -543,27 +565,6 @@ export default async function WorkOrderPage({
           )}
         </div>
       )}
-
-      {/* Totals --------------------------------------------------------------- */}
-      <section className={`${card} p-5 text-sm`}>
-        <Row label="Labour" value={money(order.labour_subtotal)} />
-        <Row label="Parts" value={money(order.parts_subtotal)} />
-        <Row label="Subtotal" value={money(order.subtotal)} strong />
-        {taxes.map((t) => (
-          <Row key={t.component_name} label={`${t.component_name} ${bpsToPercent(t.rate_bps)}`} value={money(t.amount)} muted />
-        ))}
-        {taxes.length === 0 && (
-          <Row
-            label={order.exempt_reason
-              ? `No HST — ${EXEMPT_REASON_LABELS[order.exempt_reason] ?? order.exempt_reason}`
-              : "No HST — reason not recorded"}
-            value={money(0)} muted
-          />
-        )}
-        <div className="mt-2 border-t border-slate-200 pt-2">
-          <Row label="Total" value={money(order.total)} strong large />
-        </div>
-      </section>
 
       {/* Time logged on this job ------------------------------------------------ */}
       {jobTime.length > 0 && (
