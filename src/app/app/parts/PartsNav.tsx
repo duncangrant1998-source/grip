@@ -6,11 +6,11 @@ import { SideNavList } from "@/components/SideNavList";
 const TABS = [
   { href: "/app/parts/incoming", label: "Incoming Work Orders" },
   { href: "/app/parts/open", label: "Open Work Orders" },
-  { href: "/app/parts/orders", label: "Purchase Orders" },
+  { href: "/app/parts/sales", label: "Counter Sales" },
   { href: "/app/parts", label: "Inventory", exact: true },
   { href: "/app/parts/suppliers", label: "Suppliers" },
   { href: "/app/parts/reorder", label: "Re-Order" },
-  { href: "/app/parts/sales", label: "Counter Sales" },
+  { href: "/app/parts/orders", label: "Purchase Orders" },
 ];
 
 export function PartsNav() {
