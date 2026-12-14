@@ -8,6 +8,7 @@ import { dateTime, money } from "@/lib/format";
 import { ActionForm } from "@/components/ActionForm";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { RolesMenu } from "@/components/RolesMenu";
+import { ReportsAccessButton } from "@/components/ReportsAccessButton";
 import { btn, card, input, label } from "@/components/ui";
 import { createStaff, removeStaff } from "../actions";
 
@@ -55,6 +56,7 @@ export default async function StaffPage({
               {heading("roles", "Roles")}
               {heading("signin", "Sign-in")}
               {heading("pay", "Pay", "px-3 py-3 text-right")}
+              {heading("reports", "Reports")}
               {heading("status", "Status")}
               <th className="px-4 py-3" />
             </tr>
@@ -62,7 +64,7 @@ export default async function StaffPage({
           {groups.map(({ group, members }) => (
             <tbody key={group} className="divide-y divide-slate-100 border-t border-slate-200">
               <tr className="bg-slate-100">
-                <th colSpan={6} scope="colgroup" className="px-4 py-2 text-left text-sm font-semibold text-ink">
+                <th colSpan={7} scope="colgroup" className="px-4 py-2 text-left text-sm font-semibold text-ink">
                   {group} <span className="font-normal text-steel">({members.length})</span>
                 </th>
               </tr>
@@ -100,6 +102,16 @@ export default async function StaffPage({
                   <td className="px-3 py-3 text-right tabular-nums">{s.pay_type === "salary" ? `${money(s.annual_salary)} / yr` : money(s.hourly_rate)}
                     {s.pay_type !== "hourly" && (
                       <div className="text-xs text-steel">{s.pay_type === "salary" ? "Salary" : "Straight Time"}</div>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-xs text-steel">
+                    {!s.user_id ? "—" : s.is_shop_owner ? "Always" : (
+                      <div className="flex items-center gap-2">
+                        <span className="w-16">{s.can_view_reports ? "Allowed" : "No access"}</span>
+                        {session.isShopOwner && (
+                          <ReportsAccessButton employeeId={s.id} userId={s.user_id} allowed={s.can_view_reports} />
+                        )}
+                      </div>
                     )}
                   </td>
                   <td className="px-4 py-3 text-xs">

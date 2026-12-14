@@ -358,10 +358,12 @@ Five roles. A user has exactly one, plus the orthogonal platform-admin flag.
 | Counter sale | — | — | ✅ | ✅ | ✅ |
 | Create purchase order | — | — | ✅ | ✅ | ✅ |
 | Employees, rates, shifts | — | — | — | ✅ | ✅ |
-| Margin reporting | — | — | parts only | ✅ | ✅ |
+| Margin reporting (also needs the shop owner's OK)¹ | ✅ | ✅ | parts only | ✅ | ✅ |
 | Tenant settings | — | — | — | ✅ | ✅ |
 | Manage service shortcuts | — | — | ✅ | ✅ | ✅ |
 | Cross-tenant access | — | — | — | — | ✅ |
+
+¹ Reports live under Administration → Reports. The shop owner always has them; anyone else, other administrators included, only after the owner allows it on the Staff screen (`grip.users.can_view_reports`).
 
 Notes:
 - **Service and parts both write to the live work order.** That is the point of

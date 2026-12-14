@@ -4,7 +4,7 @@ import { ROLE_LABELS, type Role } from "./permissions";
 export const STAFF_GROUPS = ["Admin", "Service", "Parts", "Technician", "Other"] as const;
 export type StaffGroup = (typeof STAFF_GROUPS)[number];
 
-export const STAFF_SORTS = ["name", "roles", "signin", "pay", "status"] as const;
+export const STAFF_SORTS = ["name", "roles", "signin", "pay", "reports", "status"] as const;
 export type StaffSort = (typeof STAFF_SORTS)[number];
 
 type Member = {
@@ -16,6 +16,8 @@ type Member = {
   hourly_rate: string | number;
   is_active: boolean;
   on_clock: boolean;
+  is_shop_owner?: boolean;
+  can_view_reports?: boolean;
 };
 
 const GROUP_FOR_ROLE: Record<Role, StaffGroup> = {
@@ -39,11 +41,15 @@ const roleText = (s: Member) =>
 
 const statusRank = (s: Member) => (!s.is_active ? 2 : s.on_clock ? 0 : 1);
 
+/** Owner first, then allowed, then not. */
+const reportsRank = (s: Member) => (s.is_shop_owner ? 0 : s.can_view_reports ? 1 : 2);
+
 const COMPARE: Record<StaffSort, (a: Member, b: Member) => number> = {
   name: (a, b) => a.full_name.localeCompare(b.full_name),
   roles: (a, b) => roleText(a).localeCompare(roleText(b)),
   signin: (a, b) => (a.email ?? "").localeCompare(b.email ?? ""),
   pay: (a, b) => Number(a.hourly_rate) - Number(b.hourly_rate),
+  reports: (a, b) => reportsRank(a) - reportsRank(b),
   status: (a, b) => statusRank(a) - statusRank(b),
 };
 

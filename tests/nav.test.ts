@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isNavActive } from "../src/lib/nav";
 
-const TABS = ["/app", "/app/service", "/app/parts", "/app/customers", "/app/messages", "/app/admin", "/app/reports", "/app/shop", "/app/time"];
+const TABS = ["/app", "/app/service", "/app/parts", "/app/customers", "/app/messages", "/app/admin", "/app/shop", "/app/time"];
 const lit = (path: string) => TABS.filter((href) => isNavActive(href, path));
 
 describe("top bar highlighting", () => {

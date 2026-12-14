@@ -137,6 +137,21 @@ export function statusChoices(
   return ALL_STATUSES.filter((to) => to !== from && canTransition(role, to, extraRoles));
 }
 
+/**
+ * What someone sees on the Reports page. The role alone is not enough: the shop
+ * owner has to have allowed it (`allowed`, always true for the owner). A parts
+ * advisor who is allowed still only gets parts sales.
+ */
+export function reportsView(
+  role: Role,
+  allowed: boolean,
+  extraRoles: readonly Role[] = [],
+): "full" | "parts" | null {
+  if (!allowed) return null;
+  if (can(role, "reports.margin", extraRoles)) return "full";
+  return can(role, "reports.partsOnly", extraRoles) ? "parts" : "full";
+}
+
 const DEPARTMENTS: Record<Role, readonly Department[]> = {
   shop_admin: ["service", "parts", "admin"],
   service_advisor: ["service"],

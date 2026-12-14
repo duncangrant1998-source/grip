@@ -187,6 +187,20 @@ export async function updateAccess(_prev: ActionState, form: FormData): Promise<
   });
 }
 
+/** Allow or remove one login's access to Reports. The database refuses anyone but the shop owner. */
+export async function setReportsAccess(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({ employee_id: uuid, user_id: uuid, allowed: checked })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const a = parsed.data;
+
+  return runAction("staff.manage", async (session) => {
+    await inShop(session, (tx) => tx`SELECT grip.set_reports_access(${a.user_id}, ${a.allowed})`);
+    revalidatePath(`/app/admin/staff/${a.employee_id}`);
+    revalidatePath("/app/admin/staff");
+  });
+}
+
 export async function resetPassword(_prev: ActionState, form: FormData): Promise<ActionState> {
   const parsed = z.object({ employee_id: uuid, user_id: uuid, password })
     .safeParse(Object.fromEntries(form));
@@ -557,7 +571,7 @@ export async function savePersonRates(_prev: ActionState, form: FormData): Promi
 /** Every screen that shows what staff cost. */
 function revalidatePay() {
   for (const path of ["payroll", "pay", "overhead", "timesheets", "staff"]) revalidatePath(`/app/admin/${path}`);
-  revalidatePath("/app/reports");
+  revalidatePath("/app/admin/reports");
 }
 
 const blankable = (schema: z.ZodTypeAny) => z.preprocess((v) => (v === "" ? null : v), schema.nullable());

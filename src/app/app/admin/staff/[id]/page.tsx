@@ -7,6 +7,7 @@ import { dateTime, money } from "@/lib/format";
 import { formatShort } from "@/lib/dates";
 import { ActionForm } from "@/components/ActionForm";
 import { ConfirmButton } from "@/components/ConfirmButton";
+import { ReportsAccessButton } from "@/components/ReportsAccessButton";
 import { btn, btnGhost, card, input, label } from "@/components/ui";
 import { addLogin, removeStaff, resetPassword, updateAccess, updateStaff } from "../../actions";
 
@@ -204,6 +205,22 @@ export default async function StaffMemberPage({ params }: { params: Promise<{ id
                 {isMe && <p className="mt-2 text-xs text-steel">This is you. A shop must always keep at least one active administrator.</p>}
               </>
             )}
+
+            <div className="mt-5 border-t border-slate-100 pt-4">
+              <span className={label}>Reports access</span>
+              <div className="mt-1 flex flex-wrap items-center gap-3 text-sm">
+                <span>
+                  {s.is_shop_owner ? "Always allowed (shop owner)" : s.can_view_reports ? "Allowed" : "No access"}
+                </span>
+                {session.isShopOwner && !s.is_shop_owner && (
+                  <ReportsAccessButton employeeId={s.id} userId={s.user_id} allowed={s.can_view_reports} />
+                )}
+              </div>
+              <p className="mt-2 text-xs text-steel">
+                Only the shop owner can change this. Reports include revenue, margins and technician pay; a parts
+                advisor sees parts sales only.
+              </p>
+            </div>
 
             <div className="mt-5 border-t border-slate-100 pt-4">
               <ActionForm action={resetPassword} className="flex flex-wrap items-end gap-3">

@@ -40,10 +40,10 @@ export default async function PortalLayout({ children }: { children: React.React
   if (departments.includes("parts")) links.push({ href: NAV.parts.href, label: NAV.parts.label });
   if (can(session.role, "customers.view", session.extraRoles)) links.push({ href: "/app/customers", label: "Customers" });
   links.push({ href: "/app/messages", label: "Messages", badge: unreadMessages });
+  // Someone allowed to see Reports without being an administrator gets the
+  // Administration tab too, with Reports as the only thing in it.
   if (departments.includes("admin")) links.push({ href: NAV.admin.href, label: NAV.admin.label });
-  if (can(session.role, "reports.margin", session.extraRoles) || can(session.role, "reports.partsOnly", session.extraRoles)) {
-    links.push({ href: "/app/reports", label: can(session.role, "reports.margin", session.extraRoles) ? "Reports" : "Parts sales" });
-  }
+  else if (session.canViewReports) links.push({ href: "/app/admin/reports", label: NAV.admin.label });
   if (can(session.role, "settings.manage", session.extraRoles)) links.push({ href: "/app/shop", label: "My Shop" });
   if (can(session.role, "timeclock.own", session.extraRoles)) links.push({ href: "/app/time", label: "Time clock" });
   links.push({ href: "/app/settings", label: "Settings" });

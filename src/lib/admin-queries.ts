@@ -17,7 +17,7 @@ export type StaffRow = {
   hire_date: string | null; overtime_exempt: boolean;
   employment_type: string; is_active: boolean; is_technician: boolean;
   user_id: string | null; email: string | null; role: Role | null; login_active: boolean | null;
-  on_clock: boolean; extra_roles: Role[]; is_shop_owner: boolean;
+  on_clock: boolean; extra_roles: Role[]; is_shop_owner: boolean; can_view_reports: boolean;
 };
 
 /** Current staff. People who have been removed are kept on file but are not staff any more. */
@@ -27,6 +27,7 @@ export function listStaff(session: Session) {
            e.hire_date::text AS hire_date, e.overtime_exempt,
            e.is_technician, e.user_id, u.email, u.role, u.is_active AS login_active,
            coalesce(u.extra_roles, '{}') AS extra_roles, coalesce(u.is_shop_owner, false) AS is_shop_owner,
+           coalesce(u.can_view_reports, false) AS can_view_reports,
            EXISTS (SELECT 1 FROM grip.time_entries t
                    WHERE t.employee_id = e.id AND t.clock_out IS NULL) AS on_clock
     FROM grip.employees e LEFT JOIN grip.users u ON u.id = e.user_id
@@ -78,6 +79,7 @@ export async function getStaff(session: Session, id: string) {
            e.is_active, e.is_technician, e.user_id, u.email, u.role,
            u.is_active AS login_active, u.last_login_at, false AS on_clock,
            coalesce(u.extra_roles, '{}') AS extra_roles, coalesce(u.is_shop_owner, false) AS is_shop_owner,
+           coalesce(u.can_view_reports, false) AS can_view_reports,
            e.created_at, e.removed_at, rb.full_name AS removed_by_name, e.removal_note,
            e.phone, e.personal_email, e.address
     FROM grip.employees e

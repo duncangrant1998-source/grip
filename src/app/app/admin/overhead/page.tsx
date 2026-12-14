@@ -63,16 +63,20 @@ export default async function OverheadPage() {
             {money(pay.total)} so far
           </p>
         </div>
-        <div className={`${card} p-5`}>
-          <div className="text-xs font-medium uppercase tracking-wide text-steel">Revenue this month, projected</div>
-          <div className="mt-1 text-2xl font-bold tabular-nums">{money(projectedRevenue)}</div>
-        </div>
-        <div className={`${card} p-5`}>
-          <div className="text-xs font-medium uppercase tracking-wide text-steel">Projected margin</div>
-          <div className={`mt-1 text-2xl font-bold tabular-nums ${margin < 0 ? "text-red-700" : "text-emerald-700"}`}>
-            {money(margin)}
-          </div>
-        </div>
+        {session.canViewReports && (
+          <>
+            <div className={`${card} p-5`}>
+              <div className="text-xs font-medium uppercase tracking-wide text-steel">Revenue this month, projected</div>
+              <div className="mt-1 text-2xl font-bold tabular-nums">{money(projectedRevenue)}</div>
+            </div>
+            <div className={`${card} p-5`}>
+              <div className="text-xs font-medium uppercase tracking-wide text-steel">Projected margin</div>
+              <div className={`mt-1 text-2xl font-bold tabular-nums ${margin < 0 ? "text-red-700" : "text-emerald-700"}`}>
+                {money(margin)}
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       <section className={`${card} p-5`}>

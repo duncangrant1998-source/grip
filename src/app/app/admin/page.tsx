@@ -29,8 +29,10 @@ export default async function AdminHome() {
   const p = report.projection;
 
   const tiles = [
-    { label: "Revenue this week", value: money(week.labour + week.parts), href: "/app/reports", sub: "labour + parts, before tax" },
-    { label: "Projected this month", value: money(p.projected_month), href: "/app/reports", sub: `${money(p.mtd_revenue)} so far` },
+    ...(session.canViewReports ? [
+    { label: "Revenue this week", value: money(week.labour + week.parts), href: "/app/admin/reports", sub: "labour + parts, before tax" },
+    { label: "Projected this month", value: money(p.projected_month), href: "/app/admin/reports", sub: `${money(p.mtd_revenue)} so far` },
+    ] : []),
     { label: "Work in progress", value: money(p.wip_value), href: "/app/orders", sub: `${p.wip_orders} open order${p.wip_orders === "1" ? "" : "s"}` },
     { label: "On the clock now", value: String(onClock.length), href: "/app/admin/timesheets", sub: `of ${active.length} staff` },
   ];

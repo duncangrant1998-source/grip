@@ -13,15 +13,16 @@ const TABS = [
   { href: "/app/admin/timeoff", label: "Time off" },
   { href: "/app/admin/warranty", label: "Warranty" },
   { href: "/app/admin/overhead", label: "Overhead" },
-  { href: "/app/reports", label: "Reports" },
+  { href: "/app/admin/reports", label: "Reports" },
 ];
 
-export function AdminNav() {
+export function AdminNav({ isAdmin, showReports }: { isAdmin: boolean; showReports: boolean }) {
   const path = usePathname();
+  const tabs = TABS.filter((t) => (t.href === "/app/admin/reports" ? showReports : isAdmin));
 
   return (
     <SideNavList
-      items={TABS.map((t) => ({
+      items={tabs.map((t) => ({
         href: t.href,
         label: t.label,
         active: t.exact ? path === t.href : path === t.href || path.startsWith(`${t.href}/`),
