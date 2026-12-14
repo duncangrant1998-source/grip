@@ -12,18 +12,15 @@ const BATCH = 500;
 
 /** Splits rows into those that can be added and those whose SKU is taken. */
 export async function splitExisting(tx: postgres.TransactionSql, parts: ParsedPart[]) {
-  const rows = await tx<{ sku: string; is_active: boolean }[]>`
-    SELECT upper(sku) AS sku, is_active FROM grip.parts`;
-  const taken = new Map(rows.map((r) => [r.sku, r.is_active]));
+  // Only active parts hold their SKU; deleting a part frees it for reuse.
+  const rows = await tx<{ sku: string }[]>`
+    SELECT upper(sku) AS sku FROM grip.parts WHERE is_active`;
+  const taken = new Set(rows.map((r) => r.sku));
   const fresh: ParsedPart[] = [];
   const problems: RowProblem[] = [];
   for (const p of parts) {
-    const active = taken.get(p.sku.toUpperCase());
-    if (active === undefined) fresh.push(p);
-    else problems.push({
-      row: p.row, sku: p.sku,
-      reason: active ? "SKU already in inventory, left as it was" : "SKU belongs to an archived part",
-    });
+    if (!taken.has(p.sku.toUpperCase())) fresh.push(p);
+    else problems.push({ row: p.row, sku: p.sku, reason: "SKU already in inventory, left as it was" });
   }
   return { fresh, problems };
 }

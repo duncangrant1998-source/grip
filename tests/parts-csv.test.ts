@@ -95,6 +95,11 @@ describe("importing into a shop", () => {
     expect(n).toBe(0);
   });
 
+  test("a deleted part's SKU can be imported again", async () => {
+    await owner()`UPDATE grip.parts SET is_active = false WHERE tenant_id = ${shop.tenantId} AND sku = 'NEW-2'`;
+    expect((await run("sku,description,on_hand\nNEW-2,Clamp again,3")).added).toBe(1);
+  });
+
   test("a few thousand parts go in quickly", async () => {
     const lines = Array.from({ length: 3000 }, (_, i) => `BULK-${i},Part ${i},Bulk,2`);
     const started = Date.now();
