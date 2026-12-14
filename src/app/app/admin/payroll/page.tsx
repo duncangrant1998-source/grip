@@ -1,16 +1,19 @@
 import Link from "next/link";
 import { requireDepartment } from "@/lib/auth";
 import { monthPayroll, payrollCharges } from "@/lib/payroll-queries";
+import { listStaff } from "@/lib/admin-queries";
+import { groupStaff } from "@/lib/staff-groups";
 import { getScheduleContext } from "@/lib/schedule-queries";
 import { ActionForm } from "@/components/ActionForm";
 import { PagedTable } from "@/components/PagedTable";
 import { btn, btnDanger, btnGhost, card, input, label } from "@/components/ui";
 import { money } from "@/lib/format";
-import { fillChargeYear, removeCharge, saveCharge } from "../actions";
+import { fillChargeYear, removeCharge, saveCharge, savePersonRates, setPay } from "../actions";
+import { PayFields } from "../pay/PayFields";
 
 export const dynamic = "force-dynamic";
 
-export default async function PayrollPage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
+export default async function PayrollPage({ searchParams }: { searchParams: Promise<{ year?: string; dir?: string }> }) {
   const session = await requireDepartment("admin");
   const sp = await searchParams;
   const { today } = await getScheduleContext(session);
@@ -18,11 +21,16 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
   const asked = Number(sp.year);
   const year = Number.isInteger(asked) && asked >= 2000 && asked <= 2100 ? asked : thisYear;
 
-  const [{ years, source, rows }, cost] = await Promise.all([
+  const [{ years, source, rows, own: ownRates }, cost, staff] = await Promise.all([
     payrollCharges(session, year),
     monthPayroll(session, today),
+    listStaff(session),
   ]);
   const own = source === year;
+  const desc = sp.dir === "desc";
+  const costOf = new Map(cost.rows.map((r) => [r.employee_id, r]));
+  // This month's figures belong to this year's rates, so they show only there.
+  const current = year === thisYear;
   const shownYears = [...new Set([...years, thisYear, thisYear + 1])].sort();
   const cell = `${input} w-24 text-right`;
 
@@ -36,46 +44,132 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
         </p>
       </div>
 
-      <section className="space-y-2">
-        <h2 className="font-semibold">This month so far, by person</h2>
-        <PagedTable
-          paged={false}
-          colSpan={cost.charges.length + 3}
-          empty="Nobody has earned anything yet this month."
-          columns={[
-            { key: "name", label: "Person" },
-            { key: "wages", label: "Wages", align: "right" },
-            ...cost.charges.map((c, i) => ({ key: `c${i}`, label: c.name, align: "right" })),
-            { key: "total", label: "Total cost", align: "right" },
-          ]}
-          sortValues={cost.rows.map((r) => ({
-            name: r.full_name, wages: r.wages, total: r.total,
-            ...Object.fromEntries(r.charges.map((v, i) => [`c${i}`, v])),
-          }))}
-          rows={cost.rows.map((r) => (
-            <tr key={r.employee_id}>
-              <td className="px-4 py-3 font-medium">{r.full_name}</td>
-              <td className="px-4 py-3 text-right tabular-nums">{money(r.wages)}</td>
-              {r.charges.map((v, i) => <td key={i} className="px-4 py-3 text-right tabular-nums">{money(v)}</td>)}
-              <td className="px-4 py-3 text-right font-semibold tabular-nums">{money(r.total)}</td>
-            </tr>
-          ))}
-          footer={
-            <tfoot className="border-t border-slate-200 font-semibold">
-              <tr>
-                <td className="px-4 py-3">All staff</td>
-                <td className="px-4 py-3 text-right tabular-nums">{money(cost.wages)}</td>
-                {cost.chargeTotals.map((v, i) => <td key={i} className="px-4 py-3 text-right tabular-nums">{money(v)}</td>)}
-                <td className="px-4 py-3 text-right tabular-nums">{money(cost.total)}</td>
-              </tr>
-            </tfoot>
-          }
-        />
+      <section className={`${card} p-5`}>
+        <h2 className="mb-3 font-semibold">Summary: this month so far</h2>
+        <dl className="space-y-1 text-sm">
+          {[["Wages", cost.wages] as const, ...cost.charges.map((c, i) => [c.name, cost.chargeTotals[i]] as const)].map(
+            ([name, value]) => (
+              <div key={name} className="flex justify-between">
+                <dt className="text-steel">{name}</dt><dd className="tabular-nums">{money(value)}</dd>
+              </div>
+            ),
+          )}
+          <div className="flex justify-between border-t border-slate-200 pt-2 font-semibold">
+            <dt>Total staff cost</dt><dd className="tabular-nums">{money(cost.total)}</dd>
+          </div>
+          <div className="flex justify-between text-steel">
+            <dt>Expected by month end</dt><dd className="tabular-nums">{money(cost.projected)}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="font-semibold">Employees</h2>
+          <Link href={`/app/admin/payroll?year=${year}&dir=${desc ? "asc" : "desc"}`} className="text-sm text-steel hover:text-ink">
+            Sort by name <span aria-hidden="true">{desc ? "↓" : "↑"}</span>
+          </Link>
+        </div>
+        {groupStaff(staff, "name", desc).map(({ group, members }) => (
+          <div key={group} className={card}>
+            <h3 className="rounded-t-xl border-b border-slate-200 bg-slate-100 px-5 py-2 text-sm font-semibold">{group}</h3>
+            <div className="divide-y divide-slate-100">
+              {members.map((s) => {
+                const mine = costOf.get(s.id);
+                const form = `person-${s.id}`;
+                const lines = rows.map((c, i) => {
+                  const o = ownRates.find((r) => r.employee_id === s.id && r.charge_id === c.id);
+                  return { ...c, ...(o ?? { applies: true }), id: c.id, custom: !!o, month: mine?.charges[i] ?? 0 };
+                });
+                const key = lines.map((l) => `${l.applies}${l.rate_pct}${l.exempt_amount}${l.over_amount}${l.up_to_amount}`).join();
+                return (
+                  <details key={s.id} className="group">
+                    <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3 font-medium hover:bg-slate-50">
+                      <span aria-hidden="true" className="text-xs text-steel group-open:rotate-90">▶</span>
+                      {s.full_name}
+                    </summary>
+                    <div className="space-y-4 border-t border-slate-100 px-5 py-4">
+                      <ActionForm
+                        key={`${s.pay_type}-${s.hourly_rate}-${s.annual_salary}`}
+                        action={setPay} keepAfterSuccess
+                        className="grid grid-cols-2 gap-3 sm:grid-cols-12 sm:items-end"
+                      >
+                        <input type="hidden" name="id" value={s.id} />
+                        <PayFields type={s.pay_type} rate={s.hourly_rate} salary={s.annual_salary} />
+                        <div className="sm:col-span-3">
+                          <label className={label}>Starting from</label>
+                          <input type="date" name="effective_from" required defaultValue={today} className={`${input} w-full`} />
+                        </div>
+                        <button className={`${btnGhost} col-span-2 sm:col-span-2`}>Save Pay</button>
+                      </ActionForm>
+
+                      {current && (
+                        <p className="text-sm">
+                          This month so far: <strong>{money(mine?.wages ?? 0)}</strong> wages,{" "}
+                          <strong>{money(mine?.total ?? 0)}</strong> total cost.
+                        </p>
+                      )}
+
+                      {own ? (
+                        <>
+                          <PagedTable
+                            paged={false} bare
+                            colSpan={7}
+                            empty="No payroll costs."
+                            columns={[
+                              { key: "applies", label: "Applies", className: "px-2 py-2" },
+                              { key: "name", label: "Cost", className: "px-2 py-2" },
+                              { key: "rate", label: "Percent", align: "right", className: "px-2 py-2" },
+                              { key: "exempt", label: "Exempt", align: "right", className: "px-2 py-2" },
+                              { key: "over", label: "Over", align: "right", className: "px-2 py-2" },
+                              { key: "upto", label: "Up to", align: "right", className: "px-2 py-2" },
+                              ...(current ? [{ key: "month", label: "This month", align: "right", className: "px-2 py-2" }] : []),
+                            ]}
+                            sortValues={lines.map((l) => ({
+                              applies: l.applies ? 1 : 0, name: l.name, rate: l.rate_pct, exempt: l.exempt_amount,
+                              over: l.over_amount, upto: l.up_to_amount, month: l.month,
+                            }))}
+                            rows={lines.map((l) => (
+                              <tr key={`${l.id}-${key}`}>
+                                <td className="px-2 py-2">
+                                  <input form={form} type="checkbox" name={`applies:${l.id}`} value="on" aria-label={`${l.name} applies`} defaultChecked={l.applies} />
+                                </td>
+                                <td className="px-2 py-2">
+                                  {l.name}
+                                  {l.custom && <span className="ml-1 text-xs text-shop">own rate</span>}
+                                </td>
+                                <td className="px-2 py-2 text-right"><input form={form} name={`rate_pct:${l.id}`} aria-label={`${l.name} percent`} inputMode="decimal" required defaultValue={l.rate_pct} className={`${input} w-20 text-right`} /></td>
+                                <td className="px-2 py-2 text-right"><input form={form} name={`exempt_amount:${l.id}`} aria-label={`${l.name} exempt`} inputMode="decimal" required defaultValue={l.exempt_amount} className={cell} /></td>
+                                <td className="px-2 py-2 text-right"><input form={form} name={`over_amount:${l.id}`} aria-label={`${l.name} over`} inputMode="decimal" required defaultValue={l.over_amount} className={cell} /></td>
+                                <td className="px-2 py-2 text-right"><input form={form} name={`up_to_amount:${l.id}`} aria-label={`${l.name} up to`} inputMode="decimal" placeholder="No limit" defaultValue={l.up_to_amount ?? ""} className={cell} /></td>
+                                {current && <td className="px-2 py-2 text-right tabular-nums">{money(l.month)}</td>}
+                              </tr>
+                            ))}
+                          />
+                          <ActionForm id={form} action={savePersonRates} keepAfterSuccess className="flex flex-wrap gap-2">
+                            <input type="hidden" name="employee_id" value={s.id} />
+                            {rows.map((c) => <input key={c.id} type="hidden" name="charge_id" value={c.id} />)}
+                            <button className={btn}>Save Rates</button>
+                            <button className={btnGhost} name="reset" value="1">Use Shop Rates</button>
+                          </ActionForm>
+                        </>
+                      ) : (
+                        <p className="text-sm text-steel">
+                          {source === null ? "No rates are set up yet." : `Copy the ${source} rates below to change them for ${year}.`}
+                        </p>
+                      )}
+                    </div>
+                  </details>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </section>
 
       <section className={`${card} space-y-4 p-5`}>
         <div className="flex flex-wrap items-center gap-3">
-          <h2 className="font-semibold">Rates for {year}</h2>
+          <h2 className="font-semibold">Shop rates for {year}</h2>
           <div className="flex gap-1 text-sm">
             {shownYears.map((y) => (
               <Link
@@ -88,7 +182,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
           </div>
         </div>
         <p className="text-xs text-steel">
-          <strong>Exempt</strong> is a yearly amount that is not charged. <strong>Over</strong> and{" "}
+          Everyone uses these unless their own account says otherwise. <strong>Exempt</strong> is a yearly amount that is not charged. <strong>Over</strong> and{" "}
           <strong>up to</strong> limit the charge to that band of each person&apos;s yearly earnings. A change
           applies to the whole year.
         </p>

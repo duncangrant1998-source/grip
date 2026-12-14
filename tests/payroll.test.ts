@@ -28,6 +28,11 @@ describe("payroll arithmetic", () => {
     expect(b).toBeCloseTo(416);
   });
 
+  test("a month with no earnings costs nothing, never less", () => {
+    const paid = { wages: 3000, salary: 0 };
+    expect(chargesBetween([cpp, cpp2, ei], paid, 0.9, paid, 0.95)).toEqual([0, 0, 0]);
+  });
+
   test("once the limit is reached, later months cost nothing", () => {
     const [e] = chargesBetween([ei], { wages: 68900, salary: 0 }, 0.8, { wages: 75000, salary: 0 }, 0.9);
     expect(e).toBe(0);

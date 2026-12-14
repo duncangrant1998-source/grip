@@ -13,42 +13,44 @@ export type Charge = {
 /** One person's earnings since January 1, split because some charges skip salary. */
 export type Earned = { wages: number; salary: number };
 
-/**
- * Each charge on a person's year-to-date earnings. `yearSoFar` is the share of the
- * year gone by (0 to 1), which is how much of a yearly exemption has been used.
- * The cost of a period is this at its end less this at its start, so yearly
- * limits are honoured in whichever month they are reached.
- */
-export function chargesToDate(charges: Charge[], earned: Earned, yearSoFar: number): number[] {
-  const amount = (c: Charge, base: number) => {
-    const exempt = c.exempt_amount * yearSoFar;
-    const room = c.up_to_amount === null ? Infinity : c.up_to_amount - c.over_amount - c.exempt_amount;
-    const taxed = Math.max(0, Math.min(base - c.over_amount - exempt, room));
-    return (taxed * c.rate_pct) / 100;
-  };
-  const baseFor = (c: Charge) => earned.wages + (c.on_salary ? earned.salary : 0);
-
-  // Vacation pay and the like first: it is earnings the other charges apply to.
-  let extraOnWages = 0;
-  let extraOnSalary = 0;
-  for (const c of charges.filter((c) => c.adds_to_wages)) {
-    const total = amount(c, baseFor(c));
-    const share = baseFor(c) > 0 ? earned.wages / baseFor(c) : 0;
-    extraOnWages += total * share;
-    extraOnSalary += total * (1 - share);
-  }
-
-  return charges.map((c) =>
-    c.adds_to_wages
-      ? amount(c, baseFor(c))
-      : amount(c, baseFor(c) + extraOnWages + (c.on_salary ? extraOnSalary : 0)),
-  );
+/** One charge for the stretch between two points in a year. Never negative. */
+function period(c: Charge, from: number, to: number, share: number, fromShare: number): number {
+  const room = c.up_to_amount === null ? Infinity : c.up_to_amount - c.over_amount - c.exempt_amount;
+  // What had already counted toward the yearly limit, then what this stretch adds.
+  const prior = Math.max(0, from - c.over_amount - c.exempt_amount * fromShare);
+  const added = Math.max(0, to - Math.max(from, c.over_amount) - c.exempt_amount * (share - fromShare));
+  return ((Math.min(prior + added, room) - Math.min(prior, room)) * c.rate_pct) / 100;
 }
 
-/** Cost of each charge between two points in the same year. */
+/** What each charge applies to, for earnings since January 1. */
+function bases(charges: Charge[], earned: Earned): number[] {
+  const own = (c: Charge) => earned.wages + (c.on_salary ? earned.salary : 0);
+  // Vacation pay and the like first: it is earnings the other charges apply to.
+  let onWages = 0;
+  let onSalary = 0;
+  for (const c of charges.filter((c) => c.adds_to_wages)) {
+    const total = period(c, 0, own(c), 0, 0);
+    const share = own(c) > 0 ? earned.wages / own(c) : 0;
+    onWages += total * share;
+    onSalary += total * (1 - share);
+  }
+  return charges.map((c) => (c.adds_to_wages ? own(c) : own(c) + onWages + (c.on_salary ? onSalary : 0)));
+}
+
+/**
+ * Cost of each charge between two points in the same year. The shares are how much
+ * of the year has gone by (0 to 1) at each point; a yearly exemption is used up
+ * evenly, and yearly limits are honoured in whichever month they are reached.
+ */
 export function chargesBetween(
   charges: Charge[], start: Earned, startShare: number, end: Earned, endShare: number,
 ): number[] {
-  const before = chargesToDate(charges, start, startShare);
-  return chargesToDate(charges, end, endShare).map((v, i) => v - before[i]);
+  const from = bases(charges, start);
+  const to = bases(charges, end);
+  return charges.map((c, i) => period(c, from[i], to[i], endShare, startShare));
+}
+
+/** Each charge from January 1 up to a point in the year. */
+export function chargesToDate(charges: Charge[], earned: Earned, yearSoFar: number): number[] {
+  return chargesBetween(charges, { wages: 0, salary: 0 }, 0, earned, yearSoFar);
 }

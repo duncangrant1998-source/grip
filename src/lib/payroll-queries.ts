@@ -5,6 +5,10 @@ import { chargesBetween, type Charge, type Earned } from "./payroll";
 import type { Session } from "./session";
 
 export type ChargeRow = Charge & { id: string; year: number };
+export type OwnRate = {
+  employee_id: string; charge_id: string; applies: boolean;
+  rate_pct: number; exempt_amount: number; over_amount: number; up_to_amount: number | null;
+};
 
 /** Every year the shop has rates for, and the rows that apply to `year` (its own, else the latest before it). */
 export function payrollCharges(session: Session, year: number) {
@@ -18,7 +22,12 @@ export function payrollCharges(session: Session, year: number) {
              adds_to_wages, on_salary
       FROM grip.payroll_charges WHERE year = ${source}
       ORDER BY adds_to_wages DESC, lower(name)`;
-    return { years, source, rows };
+    const own = rows.length === 0 ? [] : await tx<OwnRate[]>`
+      SELECT employee_id, charge_id, applies, rate_pct::float8 AS rate_pct,
+             exempt_amount::float8 AS exempt_amount, over_amount::float8 AS over_amount,
+             up_to_amount::float8 AS up_to_amount
+      FROM grip.employee_payroll_rates WHERE charge_id IN ${tx(rows.map((r) => r.id))}`;
+    return { years, source, rows, own };
   });
 }
 
@@ -43,7 +52,15 @@ export async function monthPayroll(session: Session, today: string) {
   const share = (date: string) => daysBetween(jan1, date) / yearDays;
   const daysLeft = daysBetween(tomorrow, nextMonth);
 
-  const { rows: charges, source } = await payrollCharges(session, year);
+  const { rows: charges, source, own } = await payrollCharges(session, year);
+  /** The shop's costs as they apply to one person. */
+  const chargesFor = (employeeId: string): Charge[] =>
+    charges.map((c) => {
+      const mine = own.find((o) => o.employee_id === employeeId && o.charge_id === c.id);
+      if (!mine) return c;
+      const { applies, rate_pct, exempt_amount, over_amount, up_to_amount } = mine;
+      return { ...c, rate_pct: applies ? rate_pct : 0, exempt_amount, over_amount, up_to_amount };
+    });
 
   const { before, during, recent, people } = await inShop(session, async (tx) => {
     type Sum = { employee_id: string; wages: number; salary: number };
@@ -81,11 +98,13 @@ export async function monthPayroll(session: Session, today: string) {
     const end = add(now, ahead);
 
     const wages = now.wages + now.salary - start.wages - start.salary;
-    const costs = chargesBetween(charges, start, share(month), now, share(tomorrow));
+    const mine = chargesFor(p.id);
+    const costs = chargesBetween(mine, start, share(month), now, share(tomorrow));
     const projected =
       end.wages + end.salary - start.wages - start.salary +
-      sum(chargesBetween(charges, start, share(month), end, share(nextMonth)));
-    if (wages === 0 && projected === 0) continue;
+      sum(chargesBetween(mine, start, share(month), end, share(nextMonth)));
+    // Removed people stay only while they still cost something this month.
+    if (!p.is_active && wages === 0 && projected === 0) continue;
     rows.push({
       employee_id: p.id, full_name: p.full_name, wages, charges: costs,
       total: wages + sum(costs), projected,

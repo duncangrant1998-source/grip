@@ -399,6 +399,7 @@ export async function setPay(_prev: ActionState, form: FormData): Promise<Action
     });
     revalidatePath("/app/admin/pay");
     revalidatePath("/app/admin/overhead");
+    revalidatePath("/app/admin/payroll");
     revalidatePath(`/app/admin/staff/${p.id}`);
   });
 }
@@ -481,7 +482,69 @@ export async function fillChargeYear(_prev: ActionState, form: FormData): Promis
           SELECT tenant_id, ${year}, name, rate_pct, exempt_amount, over_amount, up_to_amount, adds_to_wages, on_salary
           FROM grip.payroll_charges WHERE year = ${source}
           ON CONFLICT DO NOTHING`;
+        // Each person's own rates come across with their cost.
+        await tx`
+          INSERT INTO grip.employee_payroll_rates
+            (tenant_id, employee_id, charge_id, applies, rate_pct, exempt_amount, over_amount, up_to_amount)
+          SELECT r.tenant_id, r.employee_id, n.id, r.applies, r.rate_pct, r.exempt_amount, r.over_amount, r.up_to_amount
+          FROM grip.employee_payroll_rates r
+          JOIN grip.payroll_charges o ON o.id = r.charge_id AND o.year = ${source}
+          JOIN grip.payroll_charges n ON n.year = ${year} AND lower(n.name) = lower(o.name)
+          ON CONFLICT DO NOTHING`;
       }
+    });
+    revalidatePath("/app/admin/payroll");
+    revalidatePath("/app/admin/overhead");
+  });
+}
+
+/** One person's own percentages and limits. Rows that match the shop's aren't kept. */
+export async function savePersonRates(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const who = uuid.safeParse(form.get("employee_id"));
+  const ids = z.array(uuid).min(1).safeParse(form.getAll("charge_id"));
+  if (!who.success || !ids.success) return { error: "Check the form and try again." };
+  const reset = form.get("reset") === "1";
+
+  const line = z.object({
+    applies: checked,
+    rate_pct: z.coerce.number({ invalid_type_error: "Enter a percentage." })
+      .min(0, "Can't be negative.").max(100, "A percentage can't be over 100."),
+    exempt_amount: amount("an exempt amount"),
+    over_amount: amount("a starting amount"),
+    up_to_amount: z.preprocess((v) => (v === "" ? null : v), amount("a limit").positive().nullable()),
+  });
+  const lines: (z.infer<typeof line> & { id: string })[] = [];
+  if (!reset) {
+    for (const id of ids.data) {
+      const p = line.safeParse(Object.fromEntries(Object.keys(line.shape).map((k) => [k, form.get(`${k}:${id}`)])));
+      if (!p.success) return bad(p);
+      const l = p.data;
+      if (l.up_to_amount !== null && l.up_to_amount <= l.over_amount + l.exempt_amount) {
+        return { error: "A limit has to be higher than the exempt and starting amounts." };
+      }
+      lines.push({ id, ...l });
+    }
+  }
+
+  return runAction("staff.manage", async (session) => {
+    await inShop(session, async (tx) => {
+      await tx`DELETE FROM grip.employee_payroll_rates
+               WHERE employee_id = ${who.data} AND charge_id IN ${tx(ids.data)}`;
+      for (const l of lines) {
+        await tx`
+          INSERT INTO grip.employee_payroll_rates
+            (tenant_id, employee_id, charge_id, applies, rate_pct, exempt_amount, over_amount, up_to_amount)
+          SELECT ${session.tenantId}, ${who.data}, c.id, ${l.applies}, ${l.rate_pct}::numeric,
+                 ${l.exempt_amount}::numeric, ${l.over_amount}::numeric, ${l.up_to_amount}::numeric
+          FROM grip.payroll_charges c
+          WHERE c.id = ${l.id}
+            AND (NOT ${l.applies}::boolean
+              OR (c.rate_pct, c.exempt_amount, c.over_amount, c.up_to_amount)
+                 IS DISTINCT FROM (${l.rate_pct}::numeric, ${l.exempt_amount}::numeric,
+                                   ${l.over_amount}::numeric, ${l.up_to_amount}::numeric))`;
+      }
+      await tx`SELECT grip.log_audit('payroll.person_rates_saved', 'employee', ${who.data},
+        ${tx.json({ reset })})`;
     });
     revalidatePath("/app/admin/payroll");
     revalidatePath("/app/admin/overhead");
