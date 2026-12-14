@@ -319,11 +319,11 @@ export async function getCounterSale(session: Session, id: string) {
   return inShop(session, async (tx) => {
     const [sale] = await tx<
       { id: string; number: number; status: string; customer_id: string | null;
-        customer_name: string | null; tax_rate_id: string | null; subtotal: string;
+        customer_name: string | null; tax_rate_id: string | null; tax_override_bps: number | null; subtotal: string;
         tax_total: string; total: string; sold_by: string | null; created_at: Date;
         completed_at: Date | null; exempt_reason: string | null;
         exempt_reference: string | null; is_exempt: boolean }[]
-    >`SELECT s.id, s.number, s.status, s.customer_id, s.customer_name, s.tax_rate_id,
+    >`SELECT s.id, s.number, s.status, s.customer_id, s.customer_name, s.tax_rate_id, s.tax_override_bps,
              s.subtotal, s.tax_total, s.total, u.full_name AS sold_by, s.created_at, s.completed_at,
              s.exempt_reason, s.exempt_reference, grip.rate_is_exempt(s.tax_rate_id) AS is_exempt
       FROM grip.counter_sales s LEFT JOIN grip.users u ON u.id = s.sold_by

@@ -23,6 +23,7 @@ export type Action =
   | "workorders.changeStatus"
   | "workorders.invoice"
   | "workorders.checkin"
+  | "documents.setTaxRate"
   | "parts.viewCost"
   | "inventory.view"
   | "inventory.edit"
@@ -40,7 +41,7 @@ const ALL: Action[] = [
   "appointments.view", "appointments.edit",
   "customers.view", "customers.edit",
   "workorders.create", "workorders.view", "workorders.addLabour", "workorders.addPart",
-  "workorders.changeStatus", "workorders.invoice", "workorders.checkin",
+  "workorders.changeStatus", "workorders.invoice", "workorders.checkin", "documents.setTaxRate",
   "parts.viewCost", "inventory.view", "inventory.edit", "purchaseOrders.manage",
   "counterSales.create",
   "staff.manage", "reports.margin", "reports.partsOnly", "settings.manage", "shortcuts.manage",
@@ -55,6 +56,7 @@ const MATRIX: Record<Role, ReadonlySet<Action>> = {
     "customers.view", "customers.edit",
     "workorders.create", "workorders.view", "workorders.addLabour", "workorders.addPart",
     "workorders.changeStatus", "workorders.invoice", "workorders.checkin",
+    "documents.setTaxRate",
     "inventory.view", "shortcuts.manage",
     "timeclock.own", "clientMessaging.send",
   ]),
@@ -72,6 +74,7 @@ const MATRIX: Record<Role, ReadonlySet<Action>> = {
   parts_advisor: new Set<Action>([
     "customers.view", "customers.edit",
     "workorders.create", "workorders.view", "workorders.addPart",
+    "documents.setTaxRate",
     "parts.viewCost", "inventory.view", "inventory.edit",
     "purchaseOrders.manage", "counterSales.create",
     "reports.partsOnly", "shortcuts.manage",

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireSession, inShop } from "@/lib/auth";
 import { can, canTransition, statusChoices, type WorkOrderStatus } from "@/lib/permissions";
-import { getOrder, listPricingTiers, listTaxRates, listTechnicians, searchParts } from "@/lib/queries";
+import { getOrder, getShopTaxBps, listPricingTiers, listTaxRates, listTechnicians, searchParts } from "@/lib/queries";
 import { getSettings, orderJobTime } from "@/lib/admin-queries";
 import { resolvePartSearch } from "@/lib/parts-queries";
 import {
@@ -13,6 +13,7 @@ import { ActionForm } from "@/components/ActionForm";
 import { formatDuration } from "@/lib/dates";
 import { bookingWhen } from "@/lib/booking";
 import { getAppointment } from "@/lib/schedule-queries";
+import { TaxRateOverride } from "@/components/TaxRateOverride";
 import { TaxToggle } from "@/components/TaxToggle";
 import { LineToggle } from "@/components/LineToggle";
 import { LineSelect } from "@/components/LineSelect";
@@ -22,7 +23,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { btn, btnDanger, btnGhost, card, input, label } from "@/components/ui";
 import {
   addPart, removePart, setExemption, setLabourMode, setPartLineManufacturerWarranty,
-  setPartLinePricingTier, setPartLineQty, setPartLineTaxable, setPartLineWarranty, setTax, transition, changeStatus,
+  setPartLinePricingTier, setPartLineQty, setPartLineTaxable, setPartLineWarranty, setTax, setTaxRate, transition, changeStatus,
 } from "../actions";
 import { describeAudit } from "./audit";
 import { DetailsEditor, NotesBox } from "./AutoSave";
@@ -79,6 +80,10 @@ export default async function WorkOrderPage({
   const mayPart = editable && can(session.role, "workorders.addPart", session.extraRoles);
   const mayOptions = can(session.role, "workorders.invoice", session.extraRoles) &&
     isDetailsEditable(order.status);
+  // The rate can still be corrected on an issued invoice, until it is paid.
+  const maySetRate = can(session.role, "documents.setTaxRate", session.extraRoles) &&
+    !["paid", "closed", "cancelled"].includes(order.status);
+  const shopTaxBps = maySetRate ? await getShopTaxBps(session) : 0;
   const mayCheckin = can(session.role, "workorders.checkin", session.extraRoles);
   const showCost = can(session.role, "parts.viewCost", session.extraRoles);
   const isTech = session.role === "technician";
@@ -513,6 +518,11 @@ export default async function WorkOrderPage({
         session={session} workOrderId={order.id} orderStatus={order.status}
         customerEmail={order.customer_email} customerPhone={order.customer_phone}
       />
+
+      {maySetRate && (
+        <TaxRateOverride action={setTaxRate} idName="work_order_id" id={order.id}
+          overrideBps={order.tax_override_bps} shopBps={shopTaxBps} />
+      )}
 
       {/* Options: tax and labour mode ---------------------------------------- */}
       {mayOptions && (

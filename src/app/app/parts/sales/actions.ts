@@ -5,6 +5,9 @@ import { z } from "zod";
 import { inShop } from "@/lib/auth";
 import { runAction, redirect, type ActionState } from "@/lib/action";
 
+/** "13" or "12.5" as basis points; empty means "use the shop's rate". */
+const percent = z.preprocess((v) => (v === "" || v == null ? null : Math.round(Number(v) * 100)),
+  z.number().int().nullable());
 const uuid = z.string().uuid();
 const optUuid = z.preprocess((v) => (v === "" || v == null ? undefined : v), uuid.optional());
 
@@ -68,6 +71,19 @@ export async function setSaleTax(_prev: ActionState, form: FormData): Promise<Ac
     await inShop(session, (tx) => tx`
       SELECT grip.set_counter_sale_tax(${parsed.data.sale_id}, ${parsed.data.tax_rate_id ?? null})`);
     refresh(parsed.data.sale_id);
+  });
+}
+
+/** A tax rate typed by hand on this sale. Blank goes back to the shop's rate. */
+export async function setSaleTaxRate(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({ sale_id: uuid, rate_percent: percent }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const o = parsed.data;
+
+  return runAction("documents.setTaxRate", async (session) => {
+    await inShop(session, (tx) => tx`
+      SELECT grip.set_counter_sale_tax_rate(${o.sale_id}, ${o.rate_percent})`);
+    refresh(o.sale_id);
   });
 }
 

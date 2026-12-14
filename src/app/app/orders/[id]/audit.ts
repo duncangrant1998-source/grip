@@ -49,6 +49,8 @@ export function describeAudit(action: string, diff: Diff): string {
         : "cleared the exemption reason";
     case "work_order.tax_changed":
       return d.name ? `set tax to ${str(d.name)}` : "removed tax";
+    case "work_order.tax_rate_changed":
+      return d.to_bps ? `changed the tax rate to ${Number(d.to_bps) / 100}%` : "put the tax back to the shop rate";
     case "work_order.labour_mode_changed":
       return `changed labour billing to ${str(d.to).replace("_", " ")}`;
     case "work_order.scheduled":

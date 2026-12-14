@@ -84,7 +84,7 @@ export type OrderDetail = {
   id: string; number: number; status: string; concern: string | null;
   mileage_in: number | null; created_at: Date; approved_at: Date | null;
   completed_at: Date | null; invoiced_at: Date | null; paid_at: Date | null; closed_at: Date | null;
-  tax_rate_id: string | null; labour_billing_mode: "flat_rate" | "straight_time";
+  tax_rate_id: string | null; tax_override_bps: number | null; labour_billing_mode: "flat_rate" | "straight_time";
   exempt_reason: string | null; exempt_reference: string | null; is_exempt: boolean;
   labour_subtotal: string; parts_subtotal: string; subtotal: string;
   tax_total: string; total: string;
@@ -137,7 +137,7 @@ export async function getOrder(session: Session, id: string) {
     const [order] = await tx<OrderDetail[]>`
       SELECT w.id, w.number, w.status, w.concern, w.mileage_in, w.created_at,
              w.approved_at, w.completed_at, w.invoiced_at, w.paid_at, w.closed_at,
-             w.tax_rate_id, w.labour_billing_mode,
+             w.tax_rate_id, w.tax_override_bps, w.labour_billing_mode,
              w.exempt_reason, w.exempt_reference,
              grip.rate_is_exempt(w.tax_rate_id) AS is_exempt,
              w.labour_subtotal, w.parts_subtotal, w.subtotal, w.tax_total, w.total,
@@ -410,4 +410,13 @@ export async function getShortcut(session: Session, id: string) {
       WHERE sp.shortcut_id = ${id} ORDER BY sp.sort_order, sp.id`;
     return { shortcut, labour, parts };
   });
+}
+
+/** The shop's own HST rate, in basis points. */
+export async function getShopTaxBps(session: Session): Promise<number> {
+  const [row] = await inShop(session, (tx) => tx<{ rate_bps: number }[]>`
+    SELECT c.rate_bps FROM grip.tax_rates r
+    JOIN grip.tax_rate_components c ON c.tax_rate_id = r.id
+    WHERE lower(r.name) = 'hst' AND r.is_active ORDER BY c.sort_order LIMIT 1`);
+  return row?.rate_bps ?? 1300;
 }

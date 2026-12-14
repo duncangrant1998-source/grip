@@ -3,9 +3,10 @@ import { notFound } from "next/navigation";
 import { requireDepartment } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { getCounterSale } from "@/lib/parts-queries";
-import { listTaxRates, searchParts } from "@/lib/queries";
+import { getShopTaxBps, listTaxRates, searchParts } from "@/lib/queries";
 import { EXEMPT_REASON_LABELS, bpsToPercent, dateTime, money } from "@/lib/format";
 import { ActionForm } from "@/components/ActionForm";
+import { TaxRateOverride } from "@/components/TaxRateOverride";
 import { TaxToggle } from "@/components/TaxToggle";
 import { ExemptionFields } from "@/components/ExemptionFields";
 import { LiveRefresh } from "@/components/LiveRefresh";
@@ -13,7 +14,7 @@ import { PoBadge } from "@/components/PoBadge";
 import { btn, btnDanger, btnGhost, card, input, label } from "@/components/ui";
 import { SaleCustomerPanel } from "./SaleCustomerPanel";
 import {
-  addSaleLine, cancelSale, completeSale, removeSaleLine, setSaleExemption, setSaleLineTaxable, setSaleTax,
+  addSaleLine, cancelSale, completeSale, removeSaleLine, setSaleExemption, setSaleLineTaxable, setSaleTax, setSaleTaxRate,
 } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -106,6 +107,11 @@ export default async function SalePage({
           </div>
           <button className={btnGhost}>Apply</button>
         </ActionForm>
+      )}
+
+      {isOpen && can(session.role, "documents.setTaxRate", session.extraRoles) && (
+        <TaxRateOverride action={setSaleTaxRate} idName="sale_id" id={sale.id}
+          overrideBps={sale.tax_override_bps} shopBps={await getShopTaxBps(session)} />
       )}
 
       {maySell && isOpen && sale.is_exempt && (

@@ -9,6 +9,9 @@ import { can, canTransition, statusChoices, type WorkOrderStatus } from "@/lib/p
 import { canSeeOrder, ownEmployeeId } from "@/lib/queries";
 import { sendClientMessage as sendViaProvider } from "@/lib/client-notify";
 
+/** "13" or "12.5" as basis points; empty means "use the shop's rate". */
+const percent = z.preprocess((v) => (v === "" || v == null ? null : Math.round(Number(v) * 100)),
+  z.number().int().nullable());
 const uuid = z.string().uuid();
 const num = (max: number) =>
   z.coerce.number({ invalid_type_error: "Enter a number." }).finite().min(0, "Can't be negative.").max(max);
@@ -426,6 +429,19 @@ export async function setTax(_prev: ActionState, form: FormData): Promise<Action
   return runAction("workorders.invoice", async (session) => {
     await inShop(session, (tx) => tx`
       SELECT grip.set_work_order_tax(${o.work_order_id}, ${o.tax_rate_id ?? null})`);
+    refresh(o.work_order_id);
+  });
+}
+
+/** A tax rate typed by hand on this order. Blank goes back to the shop's rate. */
+export async function setTaxRate(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = z.object({ work_order_id: uuid, rate_percent: percent }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return bad(parsed);
+  const o = parsed.data;
+
+  return runAction("documents.setTaxRate", async (session) => {
+    await inShop(session, (tx) => tx`
+      SELECT grip.set_work_order_tax_rate(${o.work_order_id}, ${o.rate_percent})`);
     refresh(o.work_order_id);
   });
 }
