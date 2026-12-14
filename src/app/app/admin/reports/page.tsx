@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth";
 import { reportsView } from "@/lib/permissions";
 import { getReport } from "@/lib/admin-queries";
+import { advisorStats, partsStats, techStats } from "@/lib/my-reports";
+import { ByPerson } from "@/components/reports/ByPerson";
 import { getScheduleContext } from "@/lib/schedule-queries";
 import {
   addDays, addMonths, daysBetween, formatMonthDay, formatShort, isDateString, startOfMonth,
@@ -39,6 +41,12 @@ export default async function ReportsPage({
   const grain = (["day", "week", "month"].includes(sp.grain ?? "") ? sp.grain : auto) as "day" | "week" | "month";
 
   const r = await getReport(session, from, toExcl, grain);
+  // Passing no user id reads the whole shop, so only the full view asks.
+  const people = partsOnly ? null : await Promise.all([
+    advisorStats(session, from, toExcl, null),
+    partsStats(session, from, toExcl, null),
+    techStats(session, from, toExcl, null),
+  ]);
 
   // --- totals -----------------------------------------------------------------------
   const labourRev = r.revenue.reduce((a, x) => a + num(x.labour), 0);
@@ -272,6 +280,8 @@ export default async function ReportsPage({
           </table>
         </section>
       )}
+
+      {people && <ByPerson advisors={people[0]} parts={people[1]} techs={people[2]} />}
 
       {/* Projection ----------------------------------------------------------------- */}
       {!partsOnly && (

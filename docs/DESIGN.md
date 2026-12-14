@@ -365,6 +365,8 @@ Five roles. A user has exactly one, plus the orthogonal platform-admin flag.
 
 ¹ Reports live under Administration → Reports. The shop owner always has them; anyone else, other administrators included, only after the owner allows it on the Staff screen (`grip.users.can_view_reports`).
 
+Separately, service advisors and technicians have Service → Reports and parts advisors have Parts → Reports, showing only their own numbers; these need no permission from the owner.
+
 Notes:
 - **Service and parts both write to the live work order.** That is the point of
   the product. `added_by_user_id` on every line, surfaced in the UI as

@@ -13,12 +13,13 @@ const TABS = [
   { href: "/app/parts/orders", label: "Purchase Orders" },
 ];
 
-export function PartsNav() {
+export function PartsNav({ showReports }: { showReports: boolean }) {
   const path = usePathname();
+  const tabs = showReports ? [...TABS, { href: "/app/parts/reports", label: "Reports" }] : TABS;
 
   return (
     <SideNavList
-      items={TABS.map((t) => ({
+      items={tabs.map((t) => ({
         href: t.href,
         label: t.label,
         active: t.exact

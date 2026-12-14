@@ -1,9 +1,9 @@
-import { can, type Role } from "@/lib/permissions";
+import { can, hasRole, type Role } from "@/lib/permissions";
 import { SideNavList } from "@/components/SideNavList";
 
 import type { OrderScope } from "@/lib/queries";
 
-export type ServiceTab = "schedule" | OrderScope | "shortcuts";
+export type ServiceTab = "schedule" | OrderScope | "shortcuts" | "reports";
 
 /** Every stage has its own tab; "All Orders" is the only list that mixes them. */
 const ORDER_TABS: { key: OrderScope; label: string }[] = [
@@ -34,6 +34,10 @@ export function ServiceNav({
     for (const t of ORDER_TABS) tabs.push({ key: t.key, href: `/app/orders?scope=${t.key}`, label: t.label });
   }
   if (can(role, "shortcuts.manage", extraRoles)) tabs.push({ key: "shortcuts", href: "/app/shortcuts", label: "Shortcuts" });
+  // Their own numbers. The shop-wide report is under Administration.
+  if (hasRole(role, "service_advisor", extraRoles) || hasRole(role, "technician", extraRoles)) {
+    tabs.push({ key: "reports", href: "/app/service/reports", label: "Reports" });
+  }
 
   return (
     <SideNavList

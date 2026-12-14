@@ -137,6 +137,11 @@ export function statusChoices(
   return ALL_STATUSES.filter((to) => to !== from && canTransition(role, to, extraRoles));
 }
 
+/** Whether someone holds a role, as their main one or an extra one. Decides which personal reports they get. */
+export function hasRole(role: Role, wanted: Role, extraRoles: readonly Role[] = []): boolean {
+  return role === wanted || extraRoles.includes(wanted);
+}
+
 /**
  * What someone sees on the Reports page. The role alone is not enough: the shop
  * owner has to have allowed it (`allowed`, always true for the owner). A parts
